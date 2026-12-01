@@ -8141,7 +8141,7 @@ export interface components {
             /** Root Directory */
             root_directory?: string | null;
             /** Runtime Kind */
-            runtime_kind?: ("ssr_next" | "streamlit" | "gradio" | "flask" | "python_web" | "node_web" | "spa") | null;
+            runtime_kind?: ("ssr_next" | "streamlit" | "gradio" | "flask" | "python_web" | "node_web" | "docker" | "spa") | null;
             /** Runtime Kind Origin */
             runtime_kind_origin?: ("user" | "detected") | null;
             /** Target */
@@ -9510,7 +9510,7 @@ export interface components {
             /** Repo Url */
             repo_url?: string | null;
             /** Runtime Kind */
-            runtime_kind?: ("ssr_next" | "streamlit" | "gradio" | "flask" | "python_web" | "node_web") | null;
+            runtime_kind?: ("ssr_next" | "streamlit" | "gradio" | "flask" | "python_web" | "node_web" | "docker") | null;
             /** Sibling Of */
             sibling_of?: string | null;
             /** Slug */
@@ -9595,7 +9595,7 @@ export interface components {
             /** Runtime Framework */
             runtime_framework?: string | null;
             /** Runtime Kind */
-            runtime_kind?: ("ssr_next" | "streamlit" | "gradio" | "flask" | "python_web" | "node_web") | null;
+            runtime_kind?: ("ssr_next" | "streamlit" | "gradio" | "flask" | "python_web" | "node_web" | "docker") | null;
             /**
              * Runtime Warnings
              * @default []
