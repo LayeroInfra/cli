@@ -202,7 +202,7 @@ async function setupUrl(project: ProjectSummary): Promise<string> {
 }
 
 /** Рантайм, который панель ставит проекту ДО первой сборки; статика — как есть. */
-const RUNTIME_KINDS = new Set<string>(["ssr_next", "streamlit", "gradio", "flask", "python_web", "node_web"]);
+const RUNTIME_KINDS = new Set<string>(["ssr_next", "streamlit", "gradio", "flask", "python_web", "node_web", "docker"]);
 const PACKAGE_MANAGERS = new Set<string>(["npm", "yarn", "pnpm", "bun"]);
 
 /**

@@ -7,7 +7,7 @@ import type { Event } from "./agent.js";
 
 // Runtime apps route through the runtime-builder (container) pipeline, not the
 // SPA static path. Mirrors detect_core (the unified spec) — kept in lockstep.
-export type RuntimeKind = "ssr_next" | "streamlit" | "gradio" | "flask" | "python_web" | "node_web";
+export type RuntimeKind = "ssr_next" | "streamlit" | "gradio" | "flask" | "python_web" | "node_web" | "docker";
 
 /**
  * Откуда взялось значение плана. Строки читает агент, поэтому они словами, а

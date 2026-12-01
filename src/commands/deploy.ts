@@ -127,7 +127,7 @@ const RUNTIME_TYPES: Record<string, string> = {
 
 /** То же множество, что принимает сессия деплоя (без `spa`). */
 type RuntimeKindHint =
-  | "ssr_next" | "streamlit" | "gradio" | "flask" | "python_web" | "node_web";
+  | "ssr_next" | "streamlit" | "gradio" | "flask" | "python_web" | "node_web" | "docker";
 
 /** Каноничный runtime-kind по тому, что написал человек, либо `null`. */
 export function runtimeTypeOf(raw: string | undefined): string | null {
@@ -556,7 +556,7 @@ async function startWithRepeatedFailureGuard(
   }
 }
 
-const RUNTIME_PROJECT_TYPES = new Set(["ssr_next", "streamlit", "gradio", "flask", "python_web", "node_web"]);
+const RUNTIME_PROJECT_TYPES = new Set(["ssr_next", "streamlit", "gradio", "flask", "python_web", "node_web", "docker"]);
 
 /** У проекта подключён репозиторий: выкатка архива без `--prod` ляжет в
  * окружение `cli`, а не на живой адрес. */

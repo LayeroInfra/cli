@@ -26,6 +26,7 @@ export type RuntimeKind =
   | "flask"
   | "python_web"
   | "node_web"
+  | "docker"
   | "spa";
 export type MeOut = Schemas["MeOut"];
 

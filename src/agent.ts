@@ -130,7 +130,7 @@ export type Event =
       output_dir: string | null;
       confident: boolean;
       sources?: { framework: string; build_cmd: string; output_dir: string; runtime_kind?: string };
-      runtime_kind?: "ssr_next" | "streamlit" | "gradio" | "flask" | "python_web" | "node_web";
+      runtime_kind?: "ssr_next" | "streamlit" | "gradio" | "flask" | "python_web" | "node_web" | "docker";
       hint?: string;
       next_action?: string;
       candidates?: string[];
@@ -171,7 +171,7 @@ export type Event =
   // случаях `url` — адрес мастера в панели, где человек доделает.
   | ({ event: "setup_pending"; project: string; url: string; hint: string } & EventCommon)
   | ({ event: "setup_failed"; project: string; reason: string; url: string; hint: string } & EventCommon)
-  | ({ event: "runtime_type_applied"; project_type: "ssr_next" | "streamlit" | "gradio" | "flask" | "python_web" | "node_web" } & EventCommon)
+  | ({ event: "runtime_type_applied"; project_type: "ssr_next" | "streamlit" | "gradio" | "flask" | "python_web" | "node_web" | "docker" } & EventCommon)
   | ({ event: "runtime_type_apply_failed"; error: string } & EventCommon)
   // Стоп на повторяющейся ошибке (V224): подряд идущие сборки падают с одной
   // и той же причиной, и платформа отказывается выкатывать следующую вслепую.
