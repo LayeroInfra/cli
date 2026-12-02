@@ -655,10 +655,51 @@ async function dryRun(
     }
     if (RUNTIME_PROJECT_TYPES.has(project.project_type)) runtimeKind = project.project_type;
   }
-  const hint = [d.hint, branchNote].filter(Boolean).join(" ");
+  // Свой Dockerfile (бета). Правило живёт на сервере и зависит от беты
+  // организации, поэтому TS-детект его не знает и сухой прогон говорил
+  // «Nothing to build…» папке, которую сборка соберёт по Dockerfile
+  // (T-20261202, строка A8a). Условие то же, что у сервера: фреймворк не
+  // опознан, сервера нет, готового index.html нет, Dockerfile в корне.
+  let framework = d.framework_hint;
+  let dockerNote = "";
+  if (!ref && !runtimeKind && !d.confident) {
+    const appDir = root ? path.join(cwd, root) : cwd;
+    const has = async (f: string) => fs.access(path.join(appDir, f)).then(() => true, () => false);
+    if ((await has("Dockerfile")) && !(await has("index.html"))) {
+      let enabled: boolean | null = null;
+      if (cliCfg.token) {
+        try {
+          const api = new ApiClient({ ...cliCfg, token: cliCfg.token });
+          const org = opts.org ?? (await api.me()).username;
+          enabled = org ? await api.dockerfileBuildsEnabled(org) : null;
+        } catch {
+          enabled = null;
+        }
+      }
+      if (enabled) {
+        runtimeKind = "docker";
+        framework = "docker";
+        sources.runtime_kind = "Dockerfile";
+        dockerNote = "The framework was not recognised, but there is a Dockerfile: the platform will build the image from it (beta).";
+      } else {
+        dockerNote = enabled === false
+          ? "There is a Dockerfile: building from it is in beta and not enabled for this organization — ask support to turn it on."
+          : "There is a Dockerfile: building from it is in beta; log in to see whether it is enabled for your organization.";
+      }
+    }
+  }
+  // Проект уже собирается по Dockerfile (тип из настроек): фреймворка у него
+  // нет по построению, и «Nothing to build…» от TS-детекта — неправда.
+  if (runtimeKind === "docker" && !dockerNote) {
+    framework = "docker";
+    dockerNote = "The project builds from its Dockerfile (beta).";
+  }
+  const hint = dockerNote && runtimeKind === "docker"
+    ? [dockerNote, branchNote].filter(Boolean).join(" ")
+    : [d.hint, dockerNote, branchNote].filter(Boolean).join(" ");
   emit({
     event: "plan",
-    framework: d.framework_hint,
+    framework,
     build_cmd: runtimeKind ? null : buildCmd,
     output_dir: runtimeKind ? null : outputDir,
     runtime_kind: runtimeKind,
@@ -670,7 +711,7 @@ async function dryRun(
     creates_project: !ref,
     replaces_live_site: replacesLive,
     ...(hint ? { hint } : {}),
-    ...(d.next_action ? { next_action: d.next_action } : {}),
+    ...(d.next_action && runtimeKind !== "docker" ? { next_action: d.next_action } : {}),
     ...(d.candidates?.length ? { candidates: d.candidates } : {}),
     ...(d.layero_warnings?.length ? { layero_warnings: d.layero_warnings } : {}),
   });

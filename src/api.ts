@@ -302,6 +302,15 @@ export class ApiClient {
     return this.request<MeOut>("GET", "/auth/me");
   }
 
+  /** Открыта ли организации бета «сборка по своему Dockerfile». Тот же флаг,
+   *  по которому панель показывает пункт «Dockerfile», а сборщик выводит тип. */
+  async dockerfileBuildsEnabled(orgSlug: string): Promise<boolean> {
+    const sub = await this.request<{ dockerfile_builds_enabled?: boolean }>(
+      "GET", `/api/v1/billing/orgs/${encodeURIComponent(orgSlug)}/subscription`, undefined, 15_000,
+    );
+    return sub.dockerfile_builds_enabled === true;
+  }
+
   listProjects(): Promise<ProjectSummary[]> {
     return this.request<ProjectSummary[]>("GET", "/projects");
   }
