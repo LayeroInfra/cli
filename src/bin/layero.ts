@@ -651,7 +651,7 @@ async function main(): Promise<void> {
     .option(
       "-t, --type <preset>",
       "type override — static preset (vite | vitepress | next | astro | cra | sveltekit | nuxt | gatsby | docusaurus | storybook | eleventy | hugo | static | generic) " +
-        "or runtime kind for apps the platform RUNS (node_web | python_web | flask | streamlit | gradio | ssr_next; aliases: express, fastapi, django, node, python). " +
+        "or runtime kind for apps the platform RUNS (node_web | python_web | flask | streamlit | gradio | ssr_next | docker — your own Dockerfile, beta; aliases: express, fastapi, django, node, python, dockerfile). " +
         "`static` serves the files as they are and never runs a build; `generic` runs your own build command " +
         "(layero.json buildCommand or the package.json build script) and serves the folder with index.html",
     )

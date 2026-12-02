@@ -123,6 +123,10 @@ const RUNTIME_TYPES: Record<string, string> = {
   gradio: "gradio",
   ssr_next: "ssr_next",
   "next-ssr": "ssr_next",
+  // Свой Dockerfile (бета, T-20261202 A12). Вне беты организации сервер
+  // откажет словами; CLI тип не скрывает — он того же решения не знает.
+  docker: "docker",
+  dockerfile: "docker",
 };
 
 /** То же множество, что принимает сессия деплоя (без `spa`). */

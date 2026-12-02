@@ -62,3 +62,11 @@ describe("A8a: dry-run и Dockerfile", () => {
     expect(p).toMatchObject({ framework: "docker", replaceHint: true });
   });
 });
+
+describe("A12: deploy -t docker", () => {
+  it("тип docker и синоним dockerfile принимаются", async () => {
+    const { runtimeTypeOf } = await import("../src/commands/deploy.js");
+    expect(runtimeTypeOf("docker")).toBe("docker");
+    expect(runtimeTypeOf("Dockerfile")).toBe("docker");
+  });
+});
