@@ -577,6 +577,45 @@ function hasRepo(p: ProjectSummary | null): boolean {
  * Настройки читаются, только если папка привязана к проекту и вход есть; без
  * них план показывает то, что говорят файлы, и говорит об этом полем.
  */
+/**
+ * Сухой прогон и свой Dockerfile (бета, T-20261202 строка A8a).
+ *
+ * Правило «фреймворк не опознан, но есть Dockerfile → собрать по нему» живёт
+ * на сервере и зависит от беты ОРГАНИЗАЦИИ, поэтому TS-детект его не знает.
+ * `candidate` — новый проект, сервера и опознанного фреймворка нет, в папке
+ * есть Dockerfile и нет index.html (то же условие, что у сервера).
+ * `betaEnabled`: true/false — ответ API, null — спросить не удалось.
+ */
+export function dockerfilePlan(input: {
+  candidate: boolean;
+  betaEnabled: boolean | null;
+  runtimeKind: string | null;
+  framework: string;
+}): { runtimeKind: string | null; framework: string; note: string; replaceHint: boolean } {
+  const { candidate, betaEnabled, runtimeKind, framework } = input;
+  if (runtimeKind === "docker") {
+    // Проект уже собирается по Dockerfile (тип из настроек).
+    return { runtimeKind, framework: "docker", note: "The project builds from its Dockerfile (beta).", replaceHint: true };
+  }
+  if (!candidate) return { runtimeKind, framework, note: "", replaceHint: false };
+  if (betaEnabled) {
+    return {
+      runtimeKind: "docker",
+      framework: "docker",
+      note: "The framework was not recognised, but there is a Dockerfile: the platform will build the image from it (beta).",
+      replaceHint: true,
+    };
+  }
+  return {
+    runtimeKind,
+    framework,
+    note: betaEnabled === false
+      ? "There is a Dockerfile: building from it is in beta and not enabled for this organization — ask support to turn it on."
+      : "There is a Dockerfile: building from it is in beta; log in to see whether it is enabled for your organization.",
+    replaceHint: false,
+  };
+}
+
 async function dryRun(
   cwd: string,
   opts: DeployOptions,
@@ -655,48 +694,28 @@ async function dryRun(
     }
     if (RUNTIME_PROJECT_TYPES.has(project.project_type)) runtimeKind = project.project_type;
   }
-  // Свой Dockerfile (бета). Правило живёт на сервере и зависит от беты
-  // организации, поэтому TS-детект его не знает и сухой прогон говорил
-  // «Nothing to build…» папке, которую сборка соберёт по Dockerfile
-  // (T-20261202, строка A8a). Условие то же, что у сервера: фреймворк не
-  // опознан, сервера нет, готового index.html нет, Dockerfile в корне.
-  let framework = d.framework_hint;
-  let dockerNote = "";
-  if (!ref && !runtimeKind && !d.confident) {
-    const appDir = root ? path.join(cwd, root) : cwd;
-    const has = async (f: string) => fs.access(path.join(appDir, f)).then(() => true, () => false);
-    if ((await has("Dockerfile")) && !(await has("index.html"))) {
-      let enabled: boolean | null = null;
-      if (cliCfg.token) {
-        try {
-          const api = new ApiClient({ ...cliCfg, token: cliCfg.token });
-          const org = opts.org ?? (await api.me()).username;
-          enabled = org ? await api.dockerfileBuildsEnabled(org) : null;
-        } catch {
-          enabled = null;
-        }
-      }
-      if (enabled) {
-        runtimeKind = "docker";
-        framework = "docker";
-        sources.runtime_kind = "Dockerfile";
-        dockerNote = "The framework was not recognised, but there is a Dockerfile: the platform will build the image from it (beta).";
-      } else {
-        dockerNote = enabled === false
-          ? "There is a Dockerfile: building from it is in beta and not enabled for this organization — ask support to turn it on."
-          : "There is a Dockerfile: building from it is in beta; log in to see whether it is enabled for your organization.";
-      }
+  // Свой Dockerfile (бета): решение — в `dockerfilePlan` (T-20261202, A8a).
+  const appDir = root ? path.join(cwd, root) : cwd;
+  const exists = (f: string) => fs.access(path.join(appDir, f)).then(() => true, () => false);
+  let betaEnabled: boolean | null = null;
+  const candidate = !ref && !runtimeKind && !d.confident
+    && (await exists("Dockerfile")) && !(await exists("index.html"));
+  if (candidate && cliCfg.token) {
+    try {
+      const api = new ApiClient({ ...cliCfg, token: cliCfg.token });
+      const org = opts.org ?? (await api.me()).username;
+      betaEnabled = org ? await api.dockerfileBuildsEnabled(org) : null;
+    } catch {
+      betaEnabled = null;
     }
   }
-  // Проект уже собирается по Dockerfile (тип из настроек): фреймворка у него
-  // нет по построению, и «Nothing to build…» от TS-детекта — неправда.
-  if (runtimeKind === "docker" && !dockerNote) {
-    framework = "docker";
-    dockerNote = "The project builds from its Dockerfile (beta).";
-  }
-  const hint = dockerNote && runtimeKind === "docker"
-    ? [dockerNote, branchNote].filter(Boolean).join(" ")
-    : [d.hint, dockerNote, branchNote].filter(Boolean).join(" ");
+  const dfp = dockerfilePlan({ candidate, betaEnabled, runtimeKind, framework: d.framework_hint });
+  if (dfp.runtimeKind === "docker" && !runtimeKind) sources.runtime_kind = "Dockerfile";
+  runtimeKind = dfp.runtimeKind;
+  const framework = dfp.framework;
+  const hint = dfp.replaceHint
+    ? [dfp.note, branchNote].filter(Boolean).join(" ")
+    : [d.hint, dfp.note, branchNote].filter(Boolean).join(" ");
   emit({
     event: "plan",
     framework,
@@ -711,7 +730,7 @@ async function dryRun(
     creates_project: !ref,
     replaces_live_site: replacesLive,
     ...(hint ? { hint } : {}),
-    ...(d.next_action && runtimeKind !== "docker" ? { next_action: d.next_action } : {}),
+    ...(d.next_action && !dfp.replaceHint ? { next_action: d.next_action } : {}),
     ...(d.candidates?.length ? { candidates: d.candidates } : {}),
     ...(d.layero_warnings?.length ? { layero_warnings: d.layero_warnings } : {}),
   });
