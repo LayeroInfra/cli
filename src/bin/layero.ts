@@ -750,6 +750,7 @@ main().catch((err) => {
       event: "error",
       code: err.code,
       next_action: err.next_action,
+      usage_refusal: err.usage_refusal,
       message: err.message,
       // «Не найдено» и «неверный ввод» часто значат, что агент сделал то, что
       // написано в документации, а она разошлась с платформой: ссылка на

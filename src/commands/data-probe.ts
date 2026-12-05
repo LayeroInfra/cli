@@ -607,6 +607,7 @@ export async function dataProbeCmd(method: string, path: string, opts: DataProbe
       body_truncated: Boolean(res.body_truncated),
       headers: headersOf(res.headers),
       body: res.body ?? null,
+      usage_refusal: res.usage_refusal,
     });
   } else {
     const tableGet = request.method === "GET" && /^\/rest\/v1\/(?!rpc\/)/.test(request.path);
@@ -634,8 +635,9 @@ export async function dataProbeCmd(method: string, path: string, opts: DataProbe
         ? res.body
         : JSON.stringify(res.body, null, 2);
     console.log(`\n${answer}`);
+    if (res.usage_refusal) console.log(`\n${res.usage_refusal.user_message}`);
     if (res.body_truncated) console.log(chalk.yellow("\nответ длиннее 64 КБ, показано начало"));
-    console.log(
+    if (!res.usage_refusal) console.log(
       chalk.dim(
         "\nПроверены права и правила строк. Ваш ключ и сайт не проверялись: ключ подставила платформа, запрос шёл не из браузера",
       ),

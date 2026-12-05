@@ -4,7 +4,7 @@
  * Вынесено из `bin/layero.ts`, чтобы покрыть тестами.
  */
 import { LayeroError } from "./agent.js";
-import { ApiError } from "./api.js";
+import { ApiError, type UsageRefusal } from "./api.js";
 import { nextActionFor } from "./next-action.js";
 
 /**
@@ -58,6 +58,7 @@ export function asAccountStateError(err: unknown): LayeroError | null {
         // «исправьте запрос» уводил агента от них.
         detail.next_action ?? detail.hint ?? nextActionFor(err.status, detail.message) ??
           "прочитайте message: в нём причина отказа сервера; поправьте команду и повторите",
+        detail.usage_refusal,
       );
     }
   }
@@ -73,7 +74,7 @@ export function asAccountStateError(err: unknown): LayeroError | null {
  */
 function detailOf(
   body: string,
-): { code?: string; message: string; next_action?: string; hint?: string } | null {
+): { code?: string; message: string; next_action?: string; hint?: string; usage_refusal?: UsageRefusal } | null {
   let parsed: any;
   try {
     parsed = JSON.parse(body);
@@ -83,14 +84,15 @@ function detailOf(
   const detail = parsed?.detail ?? parsed;
   if (typeof detail === "string" && detail.trim()) return { message: detail };
   if (detail && typeof detail === "object") {
-    const message = detail.message ?? detail.detail ?? detail.reason;
+    const message = detail.user_message ?? detail.message ?? detail.detail ?? detail.reason;
     if (typeof message === "string" && message.trim()) {
       return {
-        code: typeof detail.code === "string" ? detail.code : undefined,
+        code: typeof detail.code === "string" ? detail.code : detail.error === "quota" ? "plan_limit" : undefined,
         message,
         next_action: typeof detail.next_action === "string" ? detail.next_action : undefined,
         // Шлюз данных кладёт подсказку в `hint` (формат PostgREST).
         hint: typeof detail.hint === "string" && detail.hint ? detail.hint : undefined,
+        usage_refusal: detail.usage_refusal,
       };
     }
   }
@@ -136,6 +138,7 @@ export function planLimitError(body: string): LayeroError {
     suggested_action?: string | null;
     user_message?: string;
     next_action?: string;
+    usage_refusal?: UsageRefusal;
   } = {};
   try {
     const parsed = JSON.parse(body) as { detail?: typeof detail };
@@ -147,7 +150,7 @@ export function planLimitError(body: string): LayeroError {
   // T-20261104-5): что упёрлось, доступен ли пробный период, прямая ссылка на
   // оформление и что делать агенту. Текст — в одном месте, на сервере.
   if (typeof detail.user_message === "string" && detail.user_message.trim()) {
-    return new LayeroError("plan_limit", detail.user_message, detail.next_action ?? "");
+    return new LayeroError("plan_limit", detail.user_message, detail.next_action ?? "", detail.usage_refusal);
   }
   const named = detail.feature ? LIMIT_NAMES[detail.feature] : undefined;
   const counts =

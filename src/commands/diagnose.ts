@@ -127,7 +127,7 @@ export async function diagnoseCmd(opts: DiagnoseOptions): Promise<void> {
     console.log(chalk.dim("\n(вывод укорочен; полный лог — в панели проекта)"));
   }
   if (d.status !== "ready") {
-    console.log(chalk.dim(`\nчто дальше: ${(d.next_actions ?? []).join(", ")}`));
+    console.log(chalk.dim(`\nчто дальше: ${d.usage_refusal?.next_action ?? (d.next_actions ?? []).join(", ")}`));
   }
 }
 
@@ -140,9 +140,10 @@ export async function logsCmd(opts: LogsOptions): Promise<void> {
   if (opts.runtime) {
     const rt = await api.getRuntimeLogs(deployId, opts.tail ?? 100);
     if (mode.json) {
-      emit({ event: "runtime_logs", status: rt.status, lines: rt.lines });
+      emit({ event: "runtime_logs", status: rt.status, lines: rt.lines, usage_refusal: rt.usage_refusal });
       return;
     }
+    if (rt.usage_refusal) console.log(rt.usage_refusal.user_message);
     if (!rt.lines.length) {
       console.log(
         chalk.dim(
@@ -163,11 +164,12 @@ export async function logsCmd(opts: LogsOptions): Promise<void> {
   // живую сборку, а эта команда нужна, когда всё закончилось.
   const out = await api.pollLogs(deployId, 0);
   if (mode.json) {
-    emit({ event: "build_logs", status: out.status, lines: out.lines });
+    emit({ event: "build_logs", status: out.status, lines: out.lines, usage_refusal: out.usage_refusal });
     return;
   }
   if (!out.lines.length) {
     console.log(chalk.dim("логов нет"));
+    if (out.usage_refusal) console.log(out.usage_refusal.user_message);
     return;
   }
   for (const l of out.lines) console.log(l.line);

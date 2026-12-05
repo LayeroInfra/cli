@@ -17,6 +17,8 @@
 //   * stderr stays plain text but without colour codes
 //   * errors carry a machine-readable code + next_action
 
+import type { UsageRefusal } from "./api.js";
+
 let cachedMode: AgentMode | null = null;
 
 export interface AgentMode {
@@ -232,6 +234,7 @@ export type Event =
       runtime_error_found: boolean;
       runtime_state: string | null;
       next_actions: string[];
+      usage_refusal?: UsageRefusal | null;
       truncated: boolean;
     } & EventCommon)
   // Ни значений, ни префиксов: только имена и длины. Всё, что попало в
@@ -395,8 +398,8 @@ export type Event =
   | ({ event: "domain_verified"; domain: string; verified: boolean; ssl_status: string; checks: unknown; next_check_at?: string; error?: string } & EventCommon)
   | ({ event: "domain_primary"; domain: string } & EventCommon)
   | ({ event: "domain_removed"; domain: string } & EventCommon)
-  | ({ event: "build_logs"; status: string; lines: unknown[] } & EventCommon)
-  | ({ event: "runtime_logs"; status: string; lines: unknown[] } & EventCommon)
+  | ({ event: "build_logs"; status: string; lines: unknown[]; usage_refusal?: UsageRefusal | null } & EventCommon)
+  | ({ event: "runtime_logs"; status: string; lines: unknown[]; usage_refusal?: UsageRefusal | null } & EventCommon)
   // `ready`:
   //   url           — the LIVE PUBLIC site (apex when published, else the
   //                    reachable preview host). NOT the dashboard. This is
@@ -416,6 +419,7 @@ export type Event =
       preview_url?: string;
       dashboard_url?: string;
       edge_ready?: boolean;
+      usage_refusals?: UsageRefusal[];
       edge_eta_seconds?: number;
       screen?: string;
       deploy_id: string;
@@ -453,6 +457,7 @@ export type Event =
       body_truncated: boolean;
       headers: Record<string, string>;
       body: unknown;
+      usage_refusal?: UsageRefusal;
     } & EventCommon)
   // --- Этап 6 (AX-аудит 17.09.2026): `--json` у всех команд. ------------
   // Команды без событий печатали человеку и молчали агенту: `whoami`,
@@ -578,7 +583,7 @@ export type Event =
       claim_url: string | null;
     } & EventCommon)
   | ({ event: "claim_accept"; code: string; claim_url: string; opened: boolean } & EventCommon)
-  | ({ event: "error"; code: string; next_action: string; message: string; docs_feedback?: string } & EventCommon);
+  | ({ event: "error"; code: string; next_action: string; message: string; docs_feedback?: string; usage_refusal?: UsageRefusal } & EventCommon);
 
 export function emit(event: Event): void {
   const mode = detectMode();
@@ -734,11 +739,13 @@ function renderHuman(event: Event): void {
         // приложение: оно не поднялось за время ожидания.
         process.stdout.write(
           `✓ Built. ${event.url} still shows the platform screen` +
-            `${event.screen ? ` (${event.screen})` : ""} — check \`layero logs --runtime\`\n`,
+            `${event.screen ? ` (${event.screen})` : ""}` +
+            (event.usage_refusals?.length ? "\n" : " — check `layero logs --runtime`\n"),
         );
       } else {
         process.stdout.write(`✓ Live at ${event.url}\n`);
       }
+      for (const refusal of event.usage_refusals ?? []) process.stdout.write(`! ${refusal.user_message}\n`);
       break;
     case "promoted":
       process.stdout.write(`✓ Published apex → ${event.url}\n`);
@@ -913,6 +920,7 @@ export class LayeroError extends Error {
     public readonly code: string,
     message: string,
     public readonly next_action: string = "",
+    public readonly usage_refusal?: UsageRefusal,
   ) {
     super(message);
     this.name = "LayeroError";

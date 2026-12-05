@@ -48,6 +48,19 @@ describe("planLimitError", () => {
     expect(e?.message).toBe("Сборки по тарифу закончились.");
   });
 
+  it("сохраняет отказ замера по квоте и ссылку на бюджет", () => {
+    const url = "https://app.layero.ru/orgs/sample/usage#extra-usage";
+    const usage_refusal = { feature: "speed.runs", suggested_action: "raise_budget", action_url: url };
+    const err = asAccountStateError(new ApiError("429", 429, body({
+      error: "quota", message: "Лимит замеров исчерпан",
+      user_message: `Лимит замеров исчерпан. Измените бюджет. ${url}`,
+      next_action: `Измените бюджет. ${url}`,
+      usage_refusal,
+    })));
+    expect(err).toMatchObject({ code: "plan_limit", usage_refusal });
+    expect(err?.next_action).toContain(url);
+  });
+
   it("показывает готовый ответ сервера: фразу со ссылкой и что делать агенту", () => {
     const e = planLimitError(body({
       feature: "custom_domains", suggested_plan: "pro",

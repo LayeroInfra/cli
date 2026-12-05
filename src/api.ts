@@ -101,6 +101,7 @@ export type LogsPollOut = Schemas["DeployLogsPollOut"];
 export type DeploySessionOut = Schemas["DeploySessionOut"];
 export type DeploySessionStatusOut = Schemas["DeploySessionStatusOut"];
 export type DeployDiagnosisOut = Schemas["DeployDiagnosisOut"];
+export type UsageRefusal = Schemas["UsageRefusal"];
 export type RuntimeLogsOut = Schemas["RuntimeLogsOut"];
 export type DomainOut = Schemas["DomainOut"];
 export type DomainInstructionsOut = Schemas["DomainInstructionsOut"];
@@ -169,6 +170,7 @@ export interface DataApiProbe {
   rolled_back: boolean;
   /** Откат ожидался — у всего, кроме `/whoami`. */
   rollback_expected: boolean;
+  usage_refusal?: UsageRefusal;
 }
 
 // Один опрос логов отвечает за доли секунды. 30 с — заведомо «запрос завис»,
@@ -548,6 +550,10 @@ export class ApiClient {
    */
   getDeployDiagnosis(deployId: string): Promise<DeployDiagnosisOut> {
     return this.request<DeployDiagnosisOut>("GET", `/deploys/${deployId}/diagnosis`);
+  }
+
+  getProjectHealth(projectId: string): Promise<Schemas["ProjectHealthOut"]> {
+    return this.request("GET", `/projects/${projectId}/health?check_url=false`);
   }
 
   getRuntimeLogs(deployId: string, tail = 100): Promise<RuntimeLogsOut> {

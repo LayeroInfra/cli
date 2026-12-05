@@ -7998,6 +7998,7 @@ export interface components {
             status: string | null;
             /** Truncated */
             truncated: boolean;
+            usage_refusal?: components["schemas"]["UsageRefusal"] | null;
             /** Verdict */
             verdict: string | null;
         };
@@ -8025,6 +8026,7 @@ export interface components {
             status: string;
             /** Terminal */
             terminal: boolean;
+            usage_refusal?: components["schemas"]["UsageRefusal"] | null;
         };
         /** DeployOut */
         DeployOut: {
@@ -8098,6 +8100,7 @@ export interface components {
             status: string;
             /** Triggered By User Id */
             triggered_by_user_id?: string | null;
+            usage_refusal?: components["schemas"]["UsageRefusal"] | null;
         };
         /** DeployRequest */
         DeployRequest: {
@@ -9697,6 +9700,8 @@ export interface components {
             type: string;
             /** Url */
             url: string | null;
+            /** Usage Refusals */
+            usage_refusals?: components["schemas"]["UsageRefusal"][];
             /** Verdict */
             verdict: string;
         };
@@ -10580,6 +10585,7 @@ export interface components {
             lines: components["schemas"]["RuntimeLogLine"][];
             /** Status */
             status: string;
+            usage_refusal?: components["schemas"]["UsageRefusal"] | null;
         };
         /** RuntimeMemoryBucketOut */
         RuntimeMemoryBucketOut: {
@@ -11566,6 +11572,36 @@ export interface components {
             state: string;
             /** Used */
             used: number;
+        };
+        /**
+         * UsageRefusal
+         * @description Причина отказа и действие для владельца организации.
+         */
+        UsageRefusal: {
+            /** Action Url */
+            action_url?: string | null;
+            /** Agent Hint */
+            agent_hint: string;
+            /** Current Plan */
+            current_plan?: string | null;
+            /** Feature */
+            feature: string;
+            /** Limit */
+            limit?: number | null;
+            /** Next Action */
+            next_action: string;
+            /** Period End */
+            period_end?: string | null;
+            /** Suggested Action */
+            suggested_action?: string | null;
+            /** Trial Days */
+            trial_days?: number | null;
+            /** Unit */
+            unit?: string | null;
+            /** Used */
+            used?: number | null;
+            /** User Message */
+            user_message: string;
         };
         /**
          * UsageSplitOut

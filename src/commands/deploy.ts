@@ -1269,6 +1269,10 @@ export async function deployCmd(opts: DeployOptions): Promise<void> {
       );
     }
     if (final.status !== "ready") {
+      if (final.usage_refusal) {
+        const refusal = final.usage_refusal;
+        throw new LayeroError("plan_limit", refusal.user_message, refusal.next_action, refusal);
+      }
       // 🚨 Совет — КОМАНДА, а не ссылка на панель. Агенту без аккаунта
       // (песочница `--claim`) панель недоступна вовсе, а `diagnose` работает
       // и с токеном песочницы: причина словами плюс окрестность ошибки в логе
@@ -1363,6 +1367,10 @@ export async function deployCmd(opts: DeployOptions): Promise<void> {
       promoted || !hasRepo(project) || opts.prod
         ? await waitUntilServing(liveUrl)
         : { serving: probe ? probe.available : true };
+    const health = !serving.serving && (serving.screen === "quota" || serving.screen === "suspended")
+      ? await api.getProjectHealth(project.id).catch(() => null)
+      : null;
+    const usageRefusals = health?.usage_refusals;
     emit({
       event: "ready",
       url: liveUrl,
@@ -1370,6 +1378,7 @@ export async function deployCmd(opts: DeployOptions): Promise<void> {
       preview_url: probe?.preview_url ?? undefined,
       dashboard_url: dashboardUrl,
       edge_ready: serving.serving,
+      ...(usageRefusals?.length ? { usage_refusals: usageRefusals } : {}),
       ...(serving.serving ? {} : { screen: serving.screen }),
     });
   } finally {

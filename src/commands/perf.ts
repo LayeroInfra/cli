@@ -65,19 +65,6 @@ export async function perfCheckCmd(opts: PerfOptions): Promise<void> {
   try {
     started = await api.startPerfCheck(id, opts);
   } catch (err) {
-    if (err instanceof ApiError && err.status === 429) {
-      // Замер уже идёт — это не ошибка, а ответ на вопрос «когда будет».
-      const current = await api.getPerfCheck(id, opts).catch(() => null);
-      if (current) {
-        if (mode.json) {
-          emit({ event: "perf_check", ...current });
-          return;
-        }
-        console.log(chalk.dim("замер уже идёт — вот его состояние:"));
-        render(current as any);
-        return;
-      }
-    }
     if (err instanceof ApiError && err.status === 409) {
       throw new LayeroError(
         "no_deploy",

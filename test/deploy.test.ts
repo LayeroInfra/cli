@@ -711,6 +711,24 @@ describe("T-20260918-8: отказ и готовность", () => {
     expect(err.next_action).not.toContain("app.layero.ru");
   });
 
+  it("при отказе запуска по лимиту передаёт подсказку сервера без совета повторить деплой", async () => {
+    loadProjectConfig.mockResolvedValue(null);
+    const url = "https://app.layero.ru/orgs/sample/billing?subscribe=month";
+    const usage = {
+      feature: "runtime.unit_minutes", suggested_action: "subscribe", action_url: url,
+      user_message: "Исчерпан лимит работы приложений — 53,7 из 50 ГБ·ч.",
+      next_action: `Оформите подписку: ${url}`,
+      agent_hint: "Offer a subscription.",
+    };
+    vi.mocked(streamDeployLogs).mockResolvedValueOnce({
+      status: "failed", error_message: "launch/usage_quota", usage_refusal: usage,
+    } as any);
+    await expect(deployCmd({ name: "smoke", json: true, yes: true })).rejects.toMatchObject({
+      code: "plan_limit", message: usage.user_message, next_action: usage.next_action,
+      usage_refusal: usage,
+    });
+  });
+
   it("ready ждёт, пока адрес перестанет отдавать экран платформы", async () => {
     loadProjectConfig.mockResolvedValue(null);
     vi.useFakeTimers({ toFake: ["setTimeout"] });
