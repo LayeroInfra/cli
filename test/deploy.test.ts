@@ -64,6 +64,7 @@ vi.mock("../src/api.js", () => {
     startDeploySession = startDeploySession;
     getDeploy = getDeploy;
     probeEnvironment = probeEnvironment;
+    getProjectHealth = vi.fn(async () => ({ usage_refusals: [] }));
     me = me;
     listOrganizations = listOrganizations;
     listProjects = listProjects;

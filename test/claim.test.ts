@@ -20,6 +20,7 @@ vi.mock("../src/api.js", () => {
     getProject = M.getProject; listProjects = M.listProjects;
     createDeploySession = M.createDeploySession; startDeploySession = M.startDeploySession;
     getDeploy = M.getDeploy; probeEnvironment = M.probeEnvironment;
+    getProjectHealth = vi.fn(async () => ({ usage_refusals: [] }));
     async resolveProject(ref: string) {
       const all = await M.listProjects();
       return all.find((p: any) => p.slug === ref || p.id === ref) ?? (() => { throw new ApiError("x", 404, ""); })();

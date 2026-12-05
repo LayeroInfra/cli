@@ -1367,9 +1367,9 @@ export async function deployCmd(opts: DeployOptions): Promise<void> {
       promoted || !hasRepo(project) || opts.prod
         ? await waitUntilServing(liveUrl)
         : { serving: probe ? probe.available : true };
-    const health = !serving.serving && (serving.screen === "quota" || serving.screen === "suspended")
-      ? await api.getProjectHealth(project.id).catch(() => null)
-      : null;
+    const health = claimable || reusedClaim
+      ? null
+      : await api.getProjectHealth(project.id).catch(() => null);
     const usageRefusals = health?.usage_refusals;
     emit({
       event: "ready",
