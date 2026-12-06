@@ -1235,6 +1235,9 @@ export interface paths {
          *     dep republish, etc). The whole point of rollback is "ship exactly
          *     what was working before"; rebuilding loses that guarantee.
          *
+         *     T-20261206-5: the target deploy is brought up before anything switches;
+         *     the response comes only after the switch.
+         *
          *     Auth: editor on the project. Idempotent on payload.deploy_id —
          *     rollback to current active is a 400 (caller bug), not a no-op.
          */
@@ -6205,6 +6208,12 @@ export interface paths {
          *     state — promoting a queued/building/failed deploy would either point
          *     apex at a broken artifact or race with the build pipeline.
          *
+         *     T-20261206-5: the target is brought up BEFORE the pointer moves
+         *     (`promote_warmup.ensure_ready`): image pulled, container started, probe
+         *     answered. The response comes only after the switch; if the target cannot
+         *     start, the pointer stays put (409 app failure, 503 platform failure) and
+         *     the current production keeps serving. Waiting holds no pool connection.
+         *
          *     Records a promote_events row + invalidates host_resolver cache so the
          *     apex resolves to the new deploy within ~1s for the visitor.
          */
@@ -6370,6 +6379,10 @@ export interface paths {
          *     to the same rollback machinery as POST /environments/{id}/rollback.
          *     Lets `layero rollback` work without the CLI having to look up an
          *     environment_id first.
+         *
+         *     T-20261206-5: the target deploy is brought up before anything switches;
+         *     the response comes only after the switch. If it cannot start, nothing
+         *     moves (409 app failure, 503 platform failure).
          */
         post: operations["rollback_project_projects__project_id__rollback_post"];
         delete?: never;
@@ -6393,6 +6406,9 @@ export interface paths {
          *
          *     Ping-pong stable — call twice and you're back where you started.
          *     Returns 409 if there's nothing to roll back to (no previous pointer).
+         *
+         *     T-20261206-5: the rollback target is brought up before the swap, the same
+         *     way as /promote; the response comes only after the switch.
          */
         post: operations["rollback_production_endpoint_projects__project_id__rollback_production_post"];
         delete?: never;
