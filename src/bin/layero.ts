@@ -426,13 +426,17 @@ async function main(): Promise<void> {
       .option("--project <id_or_slug>", "project (default: the linked project)")
       .option("--confirm-price <rub>", "the monthly price you agree to, in rubles (as shown by `layero always-on`)",
         (v: string) => parseInt(v, 10))
-      .action(async (tier: string, opts: any) => alwaysOnSetCmd(tier, { ...opts, json: program.opts().json }));
+      // `--project` есть и у родителя (`layero always-on --project x`):
+      // commander отдаёт его родителю, поэтому опции сливаются здесь.
+      .action(async (tier: string, opts: any, cmd: any) =>
+        alwaysOnSetCmd(tier, { ...cmd.parent.opts(), ...opts, json: program.opts().json }));
   }
   alwaysOn
     .command("off")
     .description("Turn always-on off: the app sleeps when idle again, charges stop.")
     .option("--project <id_or_slug>", "project (default: the linked project)")
-    .action(async (opts: any) => alwaysOnOffCmd({ ...opts, json: program.opts().json }));
+    .action(async (opts: any, cmd: any) =>
+      alwaysOnOffCmd({ ...cmd.parent.opts(), ...opts, json: program.opts().json }));
 
   const db = program
     .command("db")

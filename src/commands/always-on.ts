@@ -48,6 +48,11 @@ async function projectOf(api: ApiClient, opts: AlwaysOnOptions): Promise<{ id: s
   }
 }
 
+/** `--project x` в подсказке — если проект назван флагом, а не папкой. */
+function projectFlag(opts: AlwaysOnOptions): string {
+  return opts.project ? ` --project ${opts.project}` : "";
+}
+
 function orgPrice(t: AlwaysOnTier): number {
   return t.price_month_kopecks_org ?? t.price_month_kopecks;
 }
@@ -128,7 +133,12 @@ export async function alwaysOnShowCmd(opts: AlwaysOnOptions): Promise<void> {
   }
   printView(view, project.slug);
   if (!view.ineligible) {
-    console.log(chalk.dim(`\n  Включить: layero always-on on basic --confirm-price ${orgPrice((view.tiers ?? [])[0] ?? { price_month_kopecks: 0 } as AlwaysOnTier) / 100}`));
+    const p = projectFlag(opts);
+    const other = (view.tiers ?? []).find((t) => t.available && t.id !== view.active?.tier);
+    console.log(chalk.dim(view.active
+      ? (other ? `\n  Сменить: layero always-on set ${other.label.toLowerCase()}${p} --confirm-price ${orgPrice(other) / 100}` : "") +
+        `\n  Выключить: layero always-on off${p}`
+      : `\n  Включить: layero always-on on ${(other?.label ?? "basic").toLowerCase()}${p} --confirm-price ${other ? orgPrice(other) / 100 : ""}`));
   }
 }
 
@@ -151,7 +161,7 @@ export async function alwaysOnSetCmd(name: string, opts: AlwaysOnOptions): Promi
     throw new LayeroError(
       "price_not_confirmed",
       `${t.label} — ${rub(orgPrice(t))} в месяц, по часам с баланса организации`,
-      `подтвердите цену: layero always-on ${change ? "set" : "on"} ${t.label.toLowerCase()} --confirm-price ${price}` +
+      `подтвердите цену: layero always-on ${change ? "set" : "on"} ${t.label.toLowerCase()}${projectFlag(opts)} --confirm-price ${price}` +
         ` — или включите в панели: ${settingsUrl(config.apiUrl, project.id)}`,
     );
   }

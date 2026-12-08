@@ -238,7 +238,7 @@ export async function dbCreateCmd(name: string, opts: DbOptions): Promise<void> 
       throw new LayeroError(
         "price_not_confirmed",
         `общая база у организации уже есть; следующая — дополнительная Nano, ${price.toLocaleString("ru-RU")} ₽ в месяц, по часам с баланса`,
-        `подтвердите цену: layero db create ${name} --confirm-price ${price}` +
+        `подтвердите цену: layero db create ${name}${opts.org ? ` --org ${opts.org}` : ""} --confirm-price ${price}` +
           ` — или закажите в панели: ${dashboardOrigin(config.apiUrl)}/databases?new=1`,
       );
     }
