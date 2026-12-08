@@ -8,6 +8,12 @@ import { LayeroError } from "./agent.js";
 
 const MAX_BYTES = 500 * 1024 * 1024;
 
+// Рабочие папки ИИ-агентов: история сессий, результаты инструментов, ключи
+// журнала. 08.12.2026 `deploy` из папки сессии Claude загрузил к нам
+// `.claude/` (транскрипты) и `.audit-key` рядом с сайтом. На сайте они не
+// нужны никогда — исключаются без возврата, как `.git` и `.layero`.
+const AGENT_STATE = [".claude", ".codex", ".audit-key"];
+
 const DEFAULT_IGNORE = [
   "node_modules",
   ".git",
@@ -34,6 +40,7 @@ const DEFAULT_IGNORE = [
   // отдавались с кодом 200. Та же категория, что `.git` и `.env*` выше.
   ".gitignore",
   ".layeroignore",
+  ...AGENT_STATE,
 ];
 
 async function readIgnoreFile(filePath: string): Promise<string[]> {
@@ -90,6 +97,7 @@ const ALWAYS_EXCLUDE = [
   ".layero",
   ".gitignore",
   ".layeroignore",
+  ...AGENT_STATE,
 ];
 
 /** Negations from `.layeroignore` that explicitly name an env file. */

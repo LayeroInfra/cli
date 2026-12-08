@@ -79,3 +79,18 @@ describe("pack: env files", () => {
       .toEqual(["index.html"]);
   });
 });
+
+describe("pack: AI agent work folders", () => {
+  // 08.12.2026: deploy from a Claude session folder uploaded `.claude/`
+  // (transcripts) and `.audit-key` next to the site.
+  it("are never uploaded, even with a broad negation", async () => {
+    const files = await packed({
+      "index.html": "<h1>hi</h1>",
+      ".claude/projects/s/tool-results/1.txt": "secret",
+      ".codex/sessions/a.json": "{}",
+      ".audit-key": "k",
+      ".layeroignore": "!*\n!.claude\n",
+    });
+    expect(files).toEqual(["index.html"]);
+  });
+});
