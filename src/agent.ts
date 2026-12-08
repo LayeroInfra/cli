@@ -368,6 +368,18 @@ export type Event =
       next_action?: string;
     } & EventCommon)
   | ({ event: "database_connected"; org: string; database: string; project: string } & EventCommon)
+  // Always-on проекта (T-20261208-6): цены — ₽ в месяц для ЭТОЙ организации.
+  | ({
+      event: "always_on";
+      project: string;
+      enabled: boolean;
+      active: unknown;
+      ineligible: string | null;
+      tiers: { tier: string; price_month: number; memory_mb: number; cpus: number; available: boolean; fits: boolean }[];
+      settings_url: string;
+    } & EventCommon)
+  | ({ event: "always_on_set"; project: string; tier: string; price_month: number; active: unknown } & EventCommon)
+  | ({ event: "always_on_off"; project: string } & EventCommon)
   | ({ event: "database_disconnected"; org: string; database: string; project: string } & EventCommon)
   | ({
       event: "query_result";

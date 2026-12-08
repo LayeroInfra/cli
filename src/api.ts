@@ -197,6 +197,29 @@ export class ApiError extends Error {
 }
 
 
+export interface AlwaysOnTier {
+  id: string;
+  label: string;
+  memory_mb: number;
+  cpus: number;
+  /** Цена с Pro (каталог). */
+  price_month_kopecks: number;
+  /** Ровно то, что спишут с этой организации (с Pro или без). */
+  price_month_kopecks_org?: number;
+  available: boolean;
+  fits: boolean;
+}
+
+export interface AlwaysOnView {
+  enabled: boolean;
+  tiers?: AlwaysOnTier[];
+  ineligible?: string | null;
+  ineligible_text?: string | null;
+  pool?: { pool_mb: number; used_mb: number } | null;
+  active?: { tier: string; label: string; memory_mb: number; cpus: number; price_month_kopecks?: number | null } | null;
+  last_off?: { tier: string; off_reason?: string | null; off_at?: string | null } | null;
+}
+
 export interface DatabaseSummary {
   id: string;
   name: string;
@@ -212,6 +235,10 @@ export interface DatabaseSummary {
    *  🚨 Поле сервер отдаёт давно, а CLI его не читал — по выводу нельзя было
    *  отличить базу из тарифа от инстанса за 7750 ₽ в месяц. */
   placement?: "sandbox" | "dedicated" | "external" | null;
+  /** Железо выделенного инстанса — по нему имя линейки (Small / Medium / Large). */
+  spec?: { cpu?: number | null; ram_mb?: number | null; disk_gb?: number | null } | null;
+  /** Платная ли база: у общей — дополнительная Nano сверх первой. */
+  billable?: boolean | null;
   /** Мажор Postgres. `null` — узел не спрашивали или он молчит: показываем
    *  прочерк, а не выдумываем число. */
   pg_version?: number | null;
@@ -600,6 +627,9 @@ export class ApiClient {
        *  Сервер по умолчанию накатывает — CLI обязан уметь отказаться, иначе
        *  человек получает чужую схему в свою базу и молча. */
       preset?: boolean;
+      /** Подтверждённая цена доп. Nano, ₽ в месяц (`--confirm-price`): без
+       *  неё вторая общая база — 409 `extra_nano_needs_confirmation`. */
+      expected_price_month?: number;
     },
   ): Promise<{ connection_string: string; password: string }> {
     return this.request("POST", `/organizations/${org}/databases`, {
@@ -607,7 +637,23 @@ export class ApiClient {
       quota_gb: input.quota_gb ?? null,
       extensions: input.extensions ?? [],
       preset: input.preset ?? true,
+      ...(input.expected_price_month ? { expected_price_month: input.expected_price_month } : {}),
     });
+  }
+
+  /** Always-on проекта: режим, ступени с ценой ЭТОЙ организации, место. */
+  getAlwaysOn(projectId: string): Promise<AlwaysOnView> {
+    return this.request<AlwaysOnView>("GET", `/projects/${projectId}/always-on`);
+  }
+
+  /** Включить (`POST`) или сменить ступень (`PATCH`); цена подтверждена. */
+  setAlwaysOn(projectId: string, tier: string, expectedPriceMonth: number, change: boolean): Promise<AlwaysOnView> {
+    return this.request<AlwaysOnView>(change ? "PATCH" : "POST", `/projects/${projectId}/always-on`,
+      { tier, expected_price_month: expectedPriceMonth });
+  }
+
+  turnOffAlwaysOn(projectId: string): Promise<AlwaysOnView> {
+    return this.request<AlwaysOnView>("DELETE", `/projects/${projectId}/always-on`);
   }
 
   connectDatabaseToProject(

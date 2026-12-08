@@ -17,6 +17,7 @@ import { dashboardOrigin } from "../urls.js";
 import { loadConfig } from "../config.js";
 import { loadProjectConfig } from "../project-config.js";
 import { LayeroError, detectMode, emit } from "../agent.js";
+import { dbSpecText } from "../ladder.js";
 
 interface DbOptions {
   org?: string;
@@ -32,6 +33,8 @@ interface DbOptions {
   cpu?: number;
   ram?: number;
   dedicated?: boolean;
+  /** Подтверждённая цена доп. Nano, ₽ в месяц (T-20261208-6). */
+  confirmPrice?: number;
 }
 
 export async function orgOf(api: ApiClient, opts: DbOptions): Promise<string> {
@@ -135,12 +138,14 @@ export async function dbListCmd(opts: DbOptions): Promise<void> {
     // вовсе: по выводу нельзя было отличить базу из тарифа от выделенного
     // инстанса за 7750 ₽ в месяц и узнать, какой там Postgres. Панель обе
     // вещи показывает, а приёмка (C2) спрашивает именно их.
+    // Имена линейки 07.12 (T-20261208-6): «Nano», «Nano · платная» (доп. Nano
+    // сверх первой) и «Small · 0,5 vCPU · 1 ГБ · диск 8 ГБ» — как в панели.
     const place =
       d.placement === "dedicated"
-        ? "выделенный"
+        ? d.spec ? dbSpecText(d.spec) : "выделенная"
         : d.placement === "external"
           ? "свой сервер"
-          : "Shared";
+          : d.billable ? "Nano · платная" : "Nano";
     const version = d.pg_version ? `PG${d.pg_version}` : chalk.dim("PG—");
     console.log(
       `${chalk.bold(d.name)}  ${chalk.dim(d.name_slug ?? "")}  ${d.status}  ` +
@@ -211,11 +216,9 @@ export async function dbCreateCmd(name: string, opts: DbOptions): Promise<void> 
   if (opts.dedicated || opts.cpu != null || opts.ram != null) {
     throw new LayeroError(
       "dedicated_needs_panel",
-      "выделенный инстанс из терминала не заказывается",
-      "у него есть цена и заморозка денег на карте, а подтвердить сумму в " +
-        "терминале негде. Закажите в панели: " +
-        `${dashboardOrigin(config.apiUrl)}/databases?new=1 — там видны ` +
-        "ступени, цена и дата следующего списания",
+      "выделенная база из терминала не заказывается",
+      "Small, Medium и Large заказываются в панели — там видны цена с Pro и без и " +
+        "что спишем с баланса: " + `${dashboardOrigin(config.apiUrl)}/databases?new=1`,
     );
   }
   const api = new ApiClient(config);
@@ -225,13 +228,30 @@ export async function dbCreateCmd(name: string, opts: DbOptions): Promise<void> 
   // таблицы молча, и отказаться было нечем. Тестовых таблиц в пресете не
   // осталось — он настраивает роли, функцию состояния и умолчания прав,
   // и вычищать после него нечего. Значит и отказываться не от чего.
-  const created = await api.createDatabase(org, { name }).catch((err: unknown) => {
+  const created = await api.createDatabase(org, { name, expected_price_month: opts.confirmPrice })
+    .catch((err: unknown) => {
+    // Вторая общая база — дополнительная Nano, платная (линейка 07.12): сервер
+    // отвечает 409 с ценой ЭТОЙ организации; без подтверждения не заказываем.
+    const detail = detailOf(err);
+    if (detail?.code === "extra_nano_needs_confirmation") {
+      const price = Number(detail.price_month);
+      throw new LayeroError(
+        "price_not_confirmed",
+        `общая база у организации уже есть; следующая — дополнительная Nano, ${price.toLocaleString("ru-RU")} ₽ в месяц, по часам с баланса`,
+        `подтвердите цену: layero db create ${name} --confirm-price ${price}` +
+          ` — или закажите в панели: ${dashboardOrigin(config.apiUrl)}/databases?new=1`,
+      );
+    }
+    if (detail?.code === "balance_short") {
+      throw new LayeroError("balance_short", String(detail.message ?? "на балансе не хватает денег"),
+        "пополните баланс в панели: «Оплата» организации");
+    }
     // 409 — место бесплатной базы занято или лимит тарифа (T-20261025-9):
     // общий совет «исправьте запрос» здесь ничего не говорил.
     if (err instanceof LayeroError && err.code === "http_409") {
       throw new LayeroError(err.code, err.message,
         "удалите ненужную базу (layero db list; удаление — в панели: Базы данных → база → Настройки) " +
-          "или заведите базу со своей конфигурацией в панели");
+          "или закажите выделенную базу (Small, Medium, Large) в панели");
     }
     throw err;
   });
@@ -455,4 +475,17 @@ export async function dbDeleteCmd(ref: string, opts: DbOptions): Promise<void> {
     return;
   }
   console.log(`${chalk.green("✓")} база «${db.name}» удалена; имя и адрес API снова свободны`);
+}
+
+/** Тело отказа сервера `{detail: {code, …}}` — из ApiError или из LayeroError
+ *  с сырым ответом; `null`, если отказ не такой. */
+function detailOf(err: unknown): any {
+  const body = (err as { body?: string })?.body;
+  if (typeof body !== "string") return null;
+  try {
+    const d = JSON.parse(body)?.detail;
+    return d && typeof d === "object" ? d : null;
+  } catch {
+    return null;
+  }
 }

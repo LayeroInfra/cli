@@ -61,6 +61,7 @@ const INVALID_INPUT = new Set([
   "username_rejected",
   "gb_not_supported",
   "dedicated_needs_panel",
+  "tier_unknown",
   "data_key_kind",
   "data_key_expiry",
   "data_key_ambiguous",

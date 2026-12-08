@@ -34,6 +34,7 @@ import {
   dbSqlCmd,
   dbDeleteCmd,
 } from "../commands/db.js";
+import { alwaysOnOffCmd, alwaysOnSetCmd, alwaysOnShowCmd } from "../commands/always-on.js";
 import { envListCmd, envSetCmd, envUnsetCmd } from "../commands/env.js";
 import {
   analyticsConnectCmd,
@@ -409,6 +410,30 @@ async function main(): Promise<void> {
 
   registerDataApiCommands(data, program);
 
+  // Always-on (T-20261208-6): приложение без сна, по часам с баланса.
+  const alwaysOn = program
+    .command("always-on")
+    .description("Keep the app awake (always-on): tiers, prices for your organization, turn on, change, turn off.")
+    .option("--project <id_or_slug>", "project (default: the linked project)")
+    .action(async (opts: any) => alwaysOnShowCmd({ ...opts, json: program.opts().json }));
+  for (const [cmd, desc] of [
+    ["on <tier>", "Turn always-on on: basic, plus or max. Charges the balance hourly — needs --confirm-price."],
+    ["set <tier>", "Change the always-on tier. Needs --confirm-price with the new tier's price."],
+  ] as const) {
+    alwaysOn
+      .command(cmd)
+      .description(desc)
+      .option("--project <id_or_slug>", "project (default: the linked project)")
+      .option("--confirm-price <rub>", "the monthly price you agree to, in rubles (as shown by `layero always-on`)",
+        (v: string) => parseInt(v, 10))
+      .action(async (tier: string, opts: any) => alwaysOnSetCmd(tier, { ...opts, json: program.opts().json }));
+  }
+  alwaysOn
+    .command("off")
+    .description("Turn always-on off: the app sleeps when idle again, charges stop.")
+    .option("--project <id_or_slug>", "project (default: the linked project)")
+    .action(async (opts: any) => alwaysOnOffCmd({ ...opts, json: program.opts().json }));
+
   const db = program
     .command("db")
     .description("The organization's databases: create, list, connect to a project, run SQL.");
@@ -432,9 +457,13 @@ async function main(): Promise<void> {
       // прочитавший про ступени в панели, попробует `--cpu 2` — и без этих
       // флагов получит «неизвестный параметр», то есть ответ про синтаксис
       // вместо ответа про причину.
-      .option("--cpu <number>", "dedicated instance: ordered only in the dashboard", (v: string) => parseInt(v, 10))
+      .option("--cpu <number>", "dedicated database (Small / Medium / Large): ordered only in the dashboard", (v: string) => parseInt(v, 10))
       .option("--ram <mb>", "dedicated instance: ordered only in the dashboard", (v: string) => parseInt(v, 10))
-      .option("--dedicated", "dedicated instance: ordered only in the dashboard"),
+      .option("--dedicated", "dedicated instance: ordered only in the dashboard")
+      // Вторая общая база — дополнительная Nano, платная (T-20261208-6):
+      // заказ только с подтверждённой ценой, её называет отказ без флага.
+      .option("--confirm-price <rub>", "an extra Nano database is paid: the monthly price you agree to, in rubles",
+        (v: string) => parseInt(v, 10)),
   ).action(async (name: string, opts: any) =>
     dbCreateCmd(name, { ...opts, json: program.opts().json }),
   );
