@@ -110,7 +110,7 @@ export async function resourcesShowCmd(opts: ResourcesOptions): Promise<void> {
   }
   for (const x of SLEEP_TIERS) {
     const mark = x.id === tier ? chalk.green(" ← сейчас") : "";
-    console.log(`  ${x.label.padEnd(5)} ${appSpecText(x.memoryMb, x.cpus).padEnd(16)} ${chalk.dim(x.note)}${mark}`);
+    console.log(`  ${x.label.padEnd(5)} ${appSpecText(x.memoryMb, x.cpus).padEnd(19)} ${chalk.dim(x.note)}${mark}`);
   }
   const p = opts.project ? ` --project ${opts.project}` : "";
   const other = tier === "free" ? "pro" : "free";
