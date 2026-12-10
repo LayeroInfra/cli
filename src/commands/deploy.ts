@@ -2,6 +2,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import readline from "node:readline/promises";
 import chalk from "chalk";
+import { applySleepTier, sleepTierOf } from "./resources.js";
 import {
   ApiClient,
   ApiError,
@@ -67,6 +68,8 @@ interface DeployOptions {
   dryRun?: boolean;
   /** База организации, которую подключить до первой сборки (R2-06). */
   db?: string;
+  /** Ресурсы приложения: free | pro, до сборки (T-20261210-3). */
+  resources?: string;
   /** Адрес нового проекта: `inbox` → inbox.layero.app (R2-13). */
   address?: string;
 }
@@ -781,6 +784,8 @@ export async function waitUntilServing(
 }
 
 export async function deployCmd(opts: DeployOptions): Promise<void> {
+  // Опечатка в `--resources` — отказ до сессии и упаковки, а не после сборки.
+  if (opts.resources) sleepTierOf(opts.resources);
   const mode = detectMode();
   const detectFolder = oneDetectionPerRun();
 
@@ -1168,6 +1173,19 @@ export async function deployCmd(opts: DeployOptions): Promise<void> {
     const db = await pick(api, org, opts.db);
     await api.connectDatabaseToProject(org, db.id, project.id);
     emit({ event: "database_connected", org, database: db.name, project: project.slug });
+  }
+
+  // Ресурсы — тоже до сборки (T-20261210-3): сервер берёт конфигурацию при
+  // старте сборки, и выставленная здесь действует уже на эту выкатку. Тип
+  // берём с учётом только что применённого `--type`: у объекта проекта он
+  // ещё прежний.
+  if (opts.resources) {
+    const tier = sleepTierOf(opts.resources);
+    const effectiveType = wantType ?? project.project_type ?? setup.runtime_kind ?? null;
+    if (await applySleepTier(api, { ...project, project_type: effectiveType } as typeof project, tier)) {
+      emit({ event: "resources_set", project: project.slug, instance_tier: tier, changed: true,
+             applies: "this_deploy", always_on: null });
+    }
   }
 
   // Только связка папки с проектом. Фреймворк сюда больше не пишется: поле

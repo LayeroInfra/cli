@@ -35,6 +35,7 @@ import {
   dbDeleteCmd,
 } from "../commands/db.js";
 import { alwaysOnOffCmd, alwaysOnSetCmd, alwaysOnShowCmd } from "../commands/always-on.js";
+import { resourcesSetCmd, resourcesShowCmd } from "../commands/resources.js";
 import { envListCmd, envSetCmd, envUnsetCmd } from "../commands/env.js";
 import {
   analyticsConnectCmd,
@@ -410,6 +411,20 @@ async function main(): Promise<void> {
 
   registerDataApiCommands(data, program);
 
+  // Ресурсы приложения в режиме сна (T-20261210-3): Free по умолчанию, Pro —
+  // входит в тариф. Раньше менялись только в панели.
+  const resources = program
+    .command("resources")
+    .description("App resources while it sleeps when idle: free (0.25 vCPU · 256 MB, default) or pro (0.5 vCPU · 1 GB, included in Pro). Applies from the next deploy.")
+    .option("--project <id_or_slug>", "project (default: the linked project)")
+    .action(async (opts: any) => resourcesShowCmd({ ...opts, json: program.opts().json }));
+  resources
+    .command("set <tier>")
+    .description("Change the configuration: free or pro. No extra charge — pro is included in the Pro plan. Applies from the next deploy.")
+    .option("--project <id_or_slug>", "project (default: the linked project)")
+    .action(async (tier: string, opts: any, cmd: any) =>
+      resourcesSetCmd(tier, { ...cmd.parent.opts(), ...opts, json: program.opts().json }));
+
   // Always-on (T-20261208-6): приложение без сна, по часам с баланса.
   const alwaysOn = program
     .command("always-on")
@@ -690,6 +705,7 @@ async function main(): Promise<void> {
     )
     .option("--name <name>", "project name (only used on first deploy)")
     .option("--db <database>", "connect the organization's database before the build, so the first build already gets the Data API URL and key")
+    .option("--resources <tier>", "app resources for this and later deploys: free (0.25 vCPU · 256 MB, default) or pro (0.5 vCPU · 1 GB, included in Pro)")
     .option("--address <label>", "site address of a NEW project: inbox → inbox.layero.app (ignored for an existing project)")
     .option("--project <id_or_slug>", "deploy into an existing project, ignoring local config")
     .option("-y, --yes", "non-interactive: accept defaults and skip the --prod confirmation")

@@ -210,6 +210,9 @@ export interface AlwaysOnTier {
   fits: boolean;
 }
 
+/** Конфигурации приложения в режиме сна — `core/app/core/runtime_tiers.py`. */
+export type SleepTierId = "free" | "pro";
+
 export interface AlwaysOnView {
   enabled: boolean;
   tiers?: AlwaysOnTier[];
@@ -639,6 +642,16 @@ export class ApiClient {
       preset: input.preset ?? true,
       ...(input.expected_price_month ? { expected_price_month: input.expected_price_month } : {}),
     });
+  }
+
+  /**
+   * Конфигурация приложения в режиме сна (T-20261210-3): `free` — 0,25 vCPU ·
+   * 256 МБ, `pro` — 0,5 vCPU · 1 ГБ, входит в тариф Pro (на Free — 402).
+   * Применяется со следующего деплоя: работающий контейнер её не меняет.
+   */
+  setInstanceTier(projectId: string, tier: SleepTierId): Promise<ProjectSummary> {
+    return this.request<ProjectSummary>("POST", `/projects/${projectId}/instance-tier`,
+      { runtime_instance_tier: tier });
   }
 
   /** Always-on проекта: режим, ступени с ценой ЭТОЙ организации, место. */

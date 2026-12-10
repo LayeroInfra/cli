@@ -43,3 +43,16 @@ export function appSpecText(memoryMb: number, cpus: number): string {
 export function rub(kopecks: number): string {
   return `${Math.round(kopecks / 100).toLocaleString("ru-RU")} ₽`;
 }
+
+/**
+ * Конфигурации приложения, которое засыпает при простое (T-20261210-3).
+ *
+ * 🚨 ЗЕРКАЛО: core `backend/app/core/runtime_tiers.py` (`RUNTIME_TIERS`). Новый
+ * проект — всегда `free` (решение владельца 11.12: по умолчанию минимальная),
+ * `pro` выбирают явно. Pro оформленный до 8 декабря 2026 года даёт 1 vCPU —
+ * это решает сервер, здесь показываем текущую сетку.
+ */
+export const SLEEP_TIERS: ReadonlyArray<{ id: "free" | "pro"; label: string; memoryMb: number; cpus: number; note: string }> = [
+  { id: "free", label: "Free", memoryMb: 256, cpus: 0.25, note: "на любом тарифе" },
+  { id: "pro", label: "Pro", memoryMb: 1024, cpus: 0.5, note: "входит в тариф Pro" },
+];
