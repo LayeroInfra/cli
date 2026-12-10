@@ -380,6 +380,25 @@ export type Event =
     } & EventCommon)
   | ({ event: "always_on_set"; project: string; tier: string; price_month: number; active: unknown } & EventCommon)
   | ({ event: "always_on_off"; project: string } & EventCommon)
+  // Ресурсы приложения в режиме сна (T-20261210-3): free | pro.
+  | ({
+      event: "resources";
+      project: string;
+      static: boolean;
+      mode: "always_on" | "sleeps";
+      instance_tier: "free" | "pro";
+      tiers: { tier: "free" | "pro"; memory_mb: number; cpus: number; current: boolean }[];
+      always_on: { tier: string; memory_mb: number; cpus: number } | null;
+      settings_url: string;
+    } & EventCommon)
+  | ({
+      event: "resources_set";
+      project: string;
+      instance_tier: "free" | "pro";
+      changed: boolean;
+      applies: "next_deploy" | "this_deploy";
+      always_on: string | null;
+    } & EventCommon)
   | ({ event: "database_disconnected"; org: string; database: string; project: string } & EventCommon)
   | ({
       event: "query_result";
