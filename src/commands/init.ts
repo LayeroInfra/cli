@@ -44,7 +44,11 @@ function agentDocBlock(d: Detected): string {
 ## Layero
 
 This project deploys to Layero (https://layero.ru) — hosting with build servers
-in Russia. Full agent skill: https://github.com/LayeroInfra/layero-agents
+in Russia for sites and apps: backends, bots, workers, your own Dockerfile. A
+server app sleeps when idle (\`npx layero@latest resources\`) or runs 24/7 in
+the paid Always On mode (\`npx layero@latest always-on\` — show the price and
+get the person's OK before \`--confirm-price\`); it must answer \`GET /\` on
+\`$PORT\`. Full agent skill: https://github.com/LayeroInfra/layero-agents
 (\`npx skills add LayeroInfra/layero-agents\`, Claude Code:
 \`claude plugin marketplace add LayeroInfra/layero-agents && claude plugin install layero@layero\`).
 Docs for agents: https://docs.layero.ru/agents/
