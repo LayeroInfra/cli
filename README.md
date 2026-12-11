@@ -86,11 +86,27 @@ The first `layero deploy` in a directory creates a project and links it via
 | `layero claim status` / `claim accept <code>` | Claimable project: status of the claim, open the claim page. |
 | `layero domains …` / `env …` / `analytics …` / `perf …` | Custom domains, environment variables, Yandex Metrika, performance checks. |
 | `layero db …` / `data …` | Postgres databases and the Data API. |
+| `layero resources` / `resources set free\|pro` | App resources while it sleeps when idle: `free` (0.25 vCPU · 256 MB, the default) or `pro` (0.5 vCPU · 1 GB, included in Pro). Applies from the next deploy; `deploy --resources pro` sets it before the first build. |
+| `layero always-on` / `always-on on\|set <basic\|plus> --confirm-price <₽>` / `always-on off` | Keep the app running without sleep — for bots, queue workers, schedulers. Tiers and prices for your organization; billed hourly from the balance, nothing is ordered without `--confirm-price`. |
 | `layero hooks list/create/delete` | Deploy hooks — URL tokens that trigger builds from CMS / cron / external CI. |
 | `layero token create <name>` | Long-lived token for CI and agents (`--scope read,deploy,admin`). |
 | `layero link <id_or_slug>` | Link the current directory to an existing project. |
 
 Run `layero <cmd> --help` for full options.
+
+## Apps with a server: two run modes
+
+Node.js, Python and your own Dockerfile apps run in one of two modes:
+
+- **sleeps when idle** (the default) — the app runs while it receives
+  requests and wakes up on the next one. Included in the plan: `free`
+  (0.25 vCPU · 256 MB) or `pro` (0.5 vCPU · 1 GB, Pro plan) — `layero resources`;
+- **Always On** — the app runs around the clock and restarts by itself after a
+  crash: long-polling bots, queue workers, schedulers, monitoring. Basic
+  590 ₽ / Plus 1 290 ₽ a month with Pro, billed hourly — `layero always-on`.
+
+Either way the app must answer `GET /` on `$PORT`: that's the start check.
+Details: [docs.layero.ru/runtime/modes](https://docs.layero.ru/runtime/modes).
 
 ## `layero deploy` flags
 
@@ -130,6 +146,9 @@ Run `layero <cmd> --help` for full options.
   in an agent environment too. With `--project` it is refused
   (`claim_with_project`, exit 4). In CI a missing `LAYERO_TOKEN` stays an error.
 - `--org <slug>` — organization for first-time project creation.
+- `--db <database>` — connect the organization's database before the build.
+- `--resources free|pro` — app resources for this and later deploys: `free`
+  (0.25 vCPU · 256 MB, the default) or `pro` (0.5 vCPU · 1 GB, Pro plan).
 - `--yes` / `-y` — non-interactive mode.
 - `--json` — JSON-lines events on stdout (for agents and CI).
 
