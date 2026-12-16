@@ -63,6 +63,62 @@ export function parseRepoRef(raw: string): { provider: string; path: string } {
   return { provider, path };
 }
 
+export async function projectsConnectRepoCmd(ref: string, opts: { repo: string; branch?: string }): Promise<void> {
+  const { provider, path } = parseRepoRef(opts.repo);
+  if (provider !== "github" || !/^[\w.-]+\/[\w.-]+$/.test(path)) {
+    throw new LayeroError("repo_format", "для подключения нужен GitHub", "--repo github:owner/name");
+  }
+  const api = await makeClient();
+  const project = await api.getProject(ref);
+  const org = project.organization.slug;
+  const alreadyConnected = () => new LayeroError(
+    "repo_already_imported", "у проекта уже есть репозиторий", "проверьте привязку в «Настройки → Git»",
+  );
+  if (project.repo_full_name && (!project.repo_status || project.repo_status === "connected")) {
+    throw alreadyConnected();
+  }
+  const accounts = (await api.listImportAccounts(org)).filter((a) =>
+    a.provider === provider && /^github:\d+$/.test(a.key) && a.status === "active" && a.can_import !== false,
+  );
+  const missingAccount = () => new LayeroError(
+    "account_not_found", `в организации «${org}» нет активного подключения GitHub`,
+    "подключите GitHub App в панели и откройте доступ к репозиторию",
+  );
+  if (!accounts.length) throw missingAccount();
+
+  for (const account of accounts) {
+    const repos = await api.listImportRepos(org, account.key);
+    const repo = repos.find((r) => r.path.toLowerCase() === path.toLowerCase());
+    if (!repo) continue;
+    const others = repo.imported_project_ids.filter((id) => id !== project.id);
+    if (others.length) {
+      throw new LayeroError(
+        "repo_already_imported", `репозиторий «${repo.path}» уже привязан к проекту ${others.join(", ")}`,
+        "используйте существующий проект или выберите другой репозиторий",
+      );
+    }
+    let linked: ProjectSummary;
+    try {
+      linked = await api.connectRepo(project.id, {
+        repo_full_name: repo.path, github_app_installation_id: Number(account.key.split(":")[1]),
+        branch: opts.branch,
+      });
+    } catch (err) {
+      if (!(err instanceof ApiError)) throw err;
+      if (err.status === 412) throw missingAccount();
+      if (err.status === 409) throw alreadyConnected();
+      if (err.status === 401 || err.status === 403) throw err;
+      throw new LayeroError("source_connect_failed", `не удалось подключить репозиторий: ${err.body.slice(0, 300)}`,
+        "проверьте доступ GitHub App и настройки Git проекта");
+    }
+    emit({ event: "repo_connected", project_id: linked.id, slug: linked.slug, organization: org,
+      provider: "github", repo: repo.path, branch: linked.default_branch });
+    return;
+  }
+  throw new LayeroError("repo_not_found", `репозиторий «${path}» не виден в GitHub`,
+    "проверьте название и доступ GitHub App к репозиторию");
+}
+
 /**
  * `layero projects create --repo <provider>:<owner/repo>` — проект из
  * репозитория без панели (этап 6 AX-аудита). Раньше путь (a) «есть

@@ -6,7 +6,7 @@ const M = vi.hoisted(() => ({
   listOrganizations: vi.fn(), listSourceProviders: vi.fn(), listSourceConnections: vi.fn(),
   createSourceConnection: vi.fn(), listSourceRepos: vi.fn(), listImportAccounts: vi.fn(),
   listImportRepos: vi.fn(), createProjectFromAccount: vi.fn(), createCliProject: vi.fn(),
-  connectSource: vi.fn(), deleteProject: vi.fn(), listProjects: vi.fn(), getProject: vi.fn(),
+  connectRepo: vi.fn(), connectSource: vi.fn(), deleteProject: vi.fn(), listProjects: vi.fn(), getProject: vi.fn(),
   listBranches: vi.fn(), detectProject: vi.fn(), applySetup: vi.fn(), triggerRepoDeploy: vi.fn(), setRuntimeType: vi.fn(),
 }));
 
@@ -20,6 +20,7 @@ vi.mock("../src/api.js", () => {
     listSourceRepos = M.listSourceRepos; listImportAccounts = M.listImportAccounts;
     listImportRepos = M.listImportRepos; createProjectFromAccount = M.createProjectFromAccount;
     createCliProject = M.createCliProject; connectSource = M.connectSource; deleteProject = M.deleteProject;
+    connectRepo = M.connectRepo;
     listProjects = M.listProjects; getProject = M.getProject; listBranches = M.listBranches;
     detectProject = M.detectProject; applySetup = M.applySetup; triggerRepoDeploy = M.triggerRepoDeploy;
     setRuntimeType = M.setRuntimeType;
@@ -34,7 +35,7 @@ vi.mock("../src/config.js", () => ({ loadConfig: vi.fn(async () => ({ apiUrl: "x
 vi.mock("../src/project-config.js", () => ({ loadProjectConfig: vi.fn(async () => ({ project_id: "p1" })) }));
 
 import { sourcesConnectCmd, sourcesListCmd, sourcesReposCmd } from "../src/commands/sources.js";
-import { parseRepoRef, projectsCreateCmd, projectsDeleteCmd, setupPayloadFromDetect } from "../src/commands/projects.js";
+import { parseRepoRef, projectsConnectRepoCmd, projectsCreateCmd, projectsDeleteCmd, setupPayloadFromDetect } from "../src/commands/projects.js";
 import { envsListCmd } from "../src/commands/envs.js";
 import { setMode } from "../src/agent.js";
 
@@ -277,5 +278,40 @@ describe("envs list", () => {
       expect.objectContaining({ branch: "main", url: "https://site.layero.app", production: true, active_deploy_id: "d1" }),
       expect.objectContaining({ branch: "feature", url: "https://feature-site.layero.app", production: false }),
     ]);
+  });
+});
+
+describe("projects connect-repo", () => {
+  beforeEach(() => {
+    M.getProject.mockResolvedValue({ ...PROJECT, repo_full_name: null, organization: { slug: "team" } });
+    M.connectRepo.mockResolvedValue(PROJECT);
+  });
+
+  it("uses the project organization and the installation with access, without creating or deploying", async () => {
+    M.listImportAccounts.mockResolvedValue([41, 42].map(id => ({
+      provider: "github", key: `github:${id}`, status: "active",
+    })));
+    M.listImportRepos.mockResolvedValueOnce([]);
+    const c = capture();
+    try {
+      await projectsConnectRepoCmd("site", { repo: "github:acme/site", branch: "main" });
+      expect(M.listImportRepos).toHaveBeenLastCalledWith("team", "github:42");
+      expect(M.connectRepo).toHaveBeenCalledWith("p1", {
+        repo_full_name: "acme/site", github_app_installation_id: 42, branch: "main",
+      });
+      expect(c.events()).toMatchObject([{ event: "repo_connected", project_id: "p1", branch: "main" }]);
+      expect(M.createCliProject).not.toHaveBeenCalled();
+      expect(M.triggerRepoDeploy).not.toHaveBeenCalled();
+    } finally { c.restore(); }
+  });
+
+  it("rejects unsupported providers, missing connections and duplicate links before writing", async () => {
+    const run = (repo = "github:acme/site") => projectsConnectRepoCmd("site", { repo });
+    await expect(run("gitlab:acme/site")).rejects.toMatchObject({ code: "repo_format" });
+    M.listImportAccounts.mockResolvedValueOnce([]);
+    await expect(run()).rejects.toMatchObject({ code: "account_not_found" });
+    M.listImportRepos.mockResolvedValueOnce([{ path: "acme/site", imported_project_ids: ["other"] }]);
+    await expect(run()).rejects.toMatchObject({ code: "repo_already_imported" });
+    expect(M.connectRepo).not.toHaveBeenCalled();
   });
 });

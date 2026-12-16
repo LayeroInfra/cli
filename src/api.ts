@@ -1159,6 +1159,10 @@ export class ApiClient {
     });
   }
 
+  connectRepo(projectId: string, input: Schemas["ConnectRepoIn"]): Promise<ProjectSummary> {
+    return this.request<ProjectSummary>("POST", `/projects/${projectId}/connect-repo`, input);
+  }
+
   /**
    * Привязать репозиторий внешнего провайдера к существующему проекту.
    * Возвращает и итог вебхука: у GitVerse/GitLab/GitFlic его может не дать

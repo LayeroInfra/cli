@@ -119,6 +119,7 @@ export type Event =
   | ({ event: "auth_required"; url: string; user_code: string } & EventCommon)
   | ({ event: "authorized"; user: string } & EventCommon)
   | ({ event: "username_set"; username: string; organization: string } & EventCommon)
+  | ({ event: "repo_connected"; project_id: string; slug: string; organization: string; provider: "github"; repo: string; branch: string } & EventCommon)
   | ({ event: "project_created"; project_id: string; slug: string; organization: string; url?: string; repo?: string; branch?: string } & EventCommon)
   | ({ event: "project_linked"; project_id: string; slug: string; url?: string; status?: string } & EventCommon)
   // `confident: false` — папку не узнали, и значения ниже — умолчания, а не
@@ -641,6 +642,11 @@ function renderHuman(event: Event): void {
     case "username_set":
       process.stdout.write(
         `✓ Имя аккаунта: ${event.username} (организация ${event.organization})\n`,
+      );
+      break;
+    case "repo_connected":
+      process.stdout.write(
+        `✓ К проекту ${event.slug} подключён ${event.repo}. Push в ${event.branch} запустит сборку. Основной адрес пока не переключён.\n`,
       );
       break;
     case "project_created":

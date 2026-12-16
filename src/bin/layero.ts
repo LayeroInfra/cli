@@ -4,7 +4,7 @@ import chalk from "chalk";
 import { whoamiCmd } from "../commands/whoami.js";
 import { nextActionFor } from "../next-action.js";
 import { logoutCmd } from "../commands/logout.js";
-import { projectsCreateCmd, projectsDeleteCmd, projectsListCmd } from "../commands/projects.js";
+import { projectsConnectRepoCmd, projectsCreateCmd, projectsDeleteCmd, projectsListCmd } from "../commands/projects.js";
 import { sourcesConnectCmd, sourcesListCmd, sourcesReposCmd } from "../commands/sources.js";
 import { envsListCmd } from "../commands/envs.js";
 import { claimAcceptCmd, claimStatusCmd } from "../commands/claim.js";
@@ -168,6 +168,12 @@ async function main(): Promise<void> {
         "using the URL from webhook_unavailable.",
     )
     .action(async (opts) => projectsCreateCmd({ ...opts, json: program.opts().json }));
+  projects
+    .command("connect-repo <project>")
+    .description("Attach GitHub to an existing project. Push to start a build. The live address stays unchanged.")
+    .requiredOption("--repo <github:owner/name>", "GitHub repository, e.g. github:acme/site")
+    .option("--branch <name>", "default branch (defaults to the repository's default branch)")
+    .action(projectsConnectRepoCmd);
   projects
     .command("delete <id_or_slug>")
     .description("Delete a project. IRREVERSIBLE. Works with your `layero login` session; an API token needs the admin scope (`layero token create <name> --scope admin`).")
