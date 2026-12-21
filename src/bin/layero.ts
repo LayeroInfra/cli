@@ -45,6 +45,7 @@ import {
 } from "../commands/analytics.js";
 import {
   domainsAddCmd,
+  domainsWwwCmd,
   domainsListCmd,
   domainsPrimaryCmd,
   domainsRemoveCmd,
@@ -598,8 +599,11 @@ async function main(): Promise<void> {
       .command("add <domain>")
       .description(
         "Attach a domain. Prints the DNS records to add at your registrar; "
-          + "does NOT wait until the domain is ready — DNS propagation takes from minutes to an hour.",
-      ),
+          + "does NOT wait until the domain is ready — DNS propagation takes from minutes to an hour. "
+          + "For a root domain (example.com) the www address is attached too, as a 301 redirect to it — "
+          + "do not add www.example.com separately.",
+      )
+      .option("--no-www", "do not attach the www address next to a root domain"),
   ).action(async (domain: string, opts: any) =>
     domainsAddCmd(domain, { ...opts, json: program.opts().json }),
   );
@@ -607,6 +611,17 @@ async function main(): Promise<void> {
     domains.command("verify <domain>").description("Check DNS now instead of waiting for the background re-check."),
   ).action(async (domain: string, opts: any) =>
     domainsVerifyCmd(domain, { ...opts, json: program.opts().json }),
+  );
+  domainOpts(
+    domains
+      .command("www <domain> <state>")
+      .description(
+        "Turn the www address of a root domain on or off (state: on | off). "
+          + "On = www.<domain> answers with a 301 redirect to the domain; a www that was attached "
+          + "as a separate domain is converted into the redirect.",
+      ),
+  ).action(async (domain: string, state: string, opts: any) =>
+    domainsWwwCmd(domain, state, { ...opts, json: program.opts().json }),
   );
   domainOpts(
     domains.command("primary <domain>").description("Make the domain primary: the platform address becomes a 301 redirect to it."),

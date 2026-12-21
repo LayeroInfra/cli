@@ -426,7 +426,10 @@ export type Event =
   | ({ event: "domains"; project: string; domains: unknown[] } & EventCommon)
   // `domain_added` намеренно НЕ ждёт готовности: между ним и рабочим
   // доменом стоит человек, правящий DNS у регистратора.
-  | ({ event: "domain_added"; domain: string; domain_id: string; ssl_status: string; records: unknown[]; next_action: string } & EventCommon)
+  // `www` — адрес с www, подключённый вместе с доменом как перенаправление:
+  // его запись у регистратора нужна так же, как записи самого домена.
+  | ({ event: "domain_added"; domain: string; domain_id: string; ssl_status: string; records: unknown[]; www?: { domain: string; redirects_to: string; records: unknown[] }; agent_hint?: string; next_action: string } & EventCommon)
+  | ({ event: "domain_www"; domain: string; www: string; enabled: boolean; records: unknown[]; next_action: string } & EventCommon)
   | ({ event: "domain_verified"; domain: string; verified: boolean; ssl_status: string; checks: unknown; next_check_at?: string; error?: string } & EventCommon)
   | ({ event: "domain_primary"; domain: string } & EventCommon)
   | ({ event: "domain_removed"; domain: string } & EventCommon)

@@ -944,8 +944,20 @@ export class ApiClient {
    * Схему и путь бэкенд стрипает сам, так что вставленный из адресной
    * строки `https://shop.example.com/page` доедет как `shop.example.com`.
    */
-  addDomain(projectId: string, domain: string): Promise<DomainOut> {
-    return this.request<DomainOut>("POST", `/projects/${projectId}/domains`, { domain });
+  /**
+   * `withWww` передаём, только когда его задали явно: без поля решает сервер
+   * (с флагом `domains_www_default` — подключает www как перенаправление).
+   */
+  addDomain(projectId: string, domain: string, withWww?: boolean): Promise<DomainOut> {
+    return this.request<DomainOut>("POST", `/projects/${projectId}/domains`, {
+      domain,
+      ...(withWww === undefined ? {} : { with_www: withWww }),
+    });
+  }
+
+  /** Адрес с www рядом с доменом: включить (301 на домен) или отключить. */
+  setDomainWww(projectId: string, domainId: string, enabled: boolean): Promise<DomainOut> {
+    return this.request<DomainOut>("POST", `/projects/${projectId}/domains/${domainId}/www`, { enabled });
   }
 
   getDomainInstructions(projectId: string, domainId: string): Promise<DomainInstructionsOut> {

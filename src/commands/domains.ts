@@ -22,6 +22,30 @@ interface DomainOptions {
   project?: string;
   json?: boolean;
   yes?: boolean;
+  /** `--no-www` у `add`: commander кладёт сюда false. */
+  www?: boolean;
+}
+
+type DnsRecord = { type: string; name: string; values: string[]; optional?: boolean };
+
+/** Сертификат выпущен, домен обслуживается. */
+function isLive(d: { verified: boolean; ssl_status: string }): boolean {
+  return d.verified && (d.ssl_status === "issued" || d.ssl_status === "bring-your-own");
+}
+
+/** Записи адреса с www, если он подключён рядом с доменом (поле появилось
+ *  в API вместе с www по умолчанию; у старого сервера его нет). */
+function companionRecords(instr: unknown): DnsRecord[] {
+  const recs = (instr as { companion_records?: DnsRecord[] } | null)?.companion_records;
+  return Array.isArray(recs) ? recs : [];
+}
+
+function printRecords(records: DnsRecord[]): void {
+  for (const r of records) {
+    const opt = r.optional ? chalk.dim(" (необязательно)") : "";
+    console.log(`  ${chalk.bold(r.type)}  ${r.name}${opt}`);
+    for (const v of r.values) console.log(`       → ${v}`);
+  }
 }
 
 async function resolveProjectId(
@@ -54,9 +78,9 @@ async function resolveProjectId(
 }
 
 function stateOf(d: { verified: boolean; ssl_status: string }): string {
-  if (d.verified && d.ssl_status === "active") return chalk.green("работает");
-  if (d.ssl_status === "dns_pending") return chalk.yellow("ждёт DNS");
-  if (d.ssl_status === "issuing") return chalk.yellow("выпускается сертификат");
+  if (isLive(d)) return chalk.green("работает");
+  if (d.ssl_status === "dns_pending") return chalk.yellow("ждёт DNS у регистратора");
+  if (d.ssl_status === "cert_requested") return chalk.yellow("выпускается сертификат");
   if (d.ssl_status === "failed") return chalk.red("ошибка");
   return d.ssl_status;
 }
@@ -78,7 +102,11 @@ export async function domainsListCmd(opts: DomainOptions): Promise<void> {
   }
   for (const d of rows) {
     const primary = d.is_primary ? chalk.cyan(" [основной]") : "";
-    console.log(`${d.domain}${primary}  ${stateOf(d)}`);
+    const target = d.redirect_to_domain_id
+      ? rows.find((x) => x.id === d.redirect_to_domain_id)?.domain
+      : undefined;
+    const redirect = target ? chalk.dim(` → 301 на ${target}`) : "";
+    console.log(`${d.domain}${primary}${redirect}  ${stateOf(d)}`);
     if (d.last_verification_error) {
       console.log(chalk.dim(`    ${d.last_verification_error}`));
     }
@@ -92,7 +120,12 @@ export async function domainsAddCmd(domain: string, opts: DomainOptions): Promis
 
   let created;
   try {
-    created = await api.addDomain(project.id, domain);
+    // Без `--no-www` поле не шлём: сервер сам подключает www как
+    // перенаправление. Вторая команда `add www.…` для этого не нужна — раньше
+    // она заводила отдельный домен с копией сайта.
+    created = opts.www === false
+      ? await api.addDomain(project.id, domain, false)
+      : await api.addDomain(project.id, domain);
   } catch (err) {
     // Отказы здесь — почти всегда про сам домен, и сырое «API POST … → 400»
     // не говорит пользователю ничего. Разворачиваем в объяснение.
@@ -114,6 +147,8 @@ export async function domainsAddCmd(domain: string, opts: DomainOptions): Promis
     throw err;
   }
   const instr = await api.getDomainInstructions(project.id, created.id);
+  const wwwRecords = companionRecords(instr);
+  const wwwHost = `www.${created.domain}`;
 
   if (mode.json) {
     emit({
@@ -122,6 +157,11 @@ export async function domainsAddCmd(domain: string, opts: DomainOptions): Promis
       domain_id: created.id,
       ssl_status: created.ssl_status,
       records: instr.records,
+      ...(wwwRecords.length
+        ? { www: { domain: wwwHost, redirects_to: created.domain, records: wwwRecords } }
+        : {}),
+      ...(created.agent_hint ? { agent_hint: created.agent_hint } : {}),
+      ...(!created.is_suspended && created.notice ? { notice: created.notice } : {}),
       // Free: домен сохранён на паузе и включится сам после оформления Pro
       // (мягкий пейвол сервера, T-20261104-5) — фраза и что делать агенту.
       ...(created.is_suspended ? { notice: created.notice ?? undefined, upgrade_url: created.upgrade_url ?? undefined } : {}),
@@ -133,12 +173,12 @@ export async function domainsAddCmd(domain: string, opts: DomainOptions): Promis
   }
 
   console.log(chalk.green(`домен ${created.domain} добавлен к проекту "${project.slug}"`));
-  if (created.is_suspended && created.notice) console.log(chalk.yellow(created.notice));
+  if (created.notice) console.log(chalk.yellow(created.notice));
   console.log(`\n${chalk.bold("впиши эти записи у своего регистратора:")}\n`);
-  for (const r of instr.records) {
-    const opt = r.optional ? chalk.dim(" (необязательно)") : "";
-    console.log(`  ${chalk.bold(r.type)}  ${r.name}${opt}`);
-    for (const v of r.values) console.log(`       → ${v}`);
+  printRecords(instr.records as DnsRecord[]);
+  if (wwwRecords.length) {
+    console.log(chalk.dim(`\n  и для ${wwwHost} — он перенаправляет на ${created.domain}:`));
+    printRecords(wwwRecords);
   }
   if (created.is_suspended) {
     // На паузе проверка недоступна: домен включится сам после оформления Pro.
@@ -200,7 +240,7 @@ export async function domainsVerifyCmd(domain: string, opts: DomainOptions): Pro
     return;
   }
 
-  if (after.verified && after.ssl_status === "active") {
+  if (isLive(after)) {
     console.log(chalk.green(`${after.domain} — работает`));
     return;
   }
@@ -234,6 +274,83 @@ export async function domainsPrimaryCmd(domain: string, opts: DomainOptions): Pr
   }
   console.log(chalk.green(`${out.domain} — теперь основной домен проекта`));
   console.log(chalk.dim("платформенный адрес будет 301-редиректить на него"));
+}
+
+/**
+ * `layero domains www <домен> on|off` — адрес с www рядом с доменом.
+ *
+ * `on` подключает `www.<домен>` как перенаправление (301) на сам домен; если
+ * www уже был заведён отдельным доменом в этом проекте, сервер сшивает пару,
+ * и копия сайта на втором адресе исчезает. `off` отключает адрес с www.
+ */
+export async function domainsWwwCmd(domain: string, state: string, opts: DomainOptions): Promise<void> {
+  const mode = detectMode();
+  const wanted = state.trim().toLowerCase();
+  if (wanted !== "on" && wanted !== "off") {
+    throw new LayeroError(
+      "invalid_choice",
+      `ожидалось on или off, а пришло "${state}"`,
+      "layero domains www example.com on",
+    );
+  }
+  const enabled = wanted === "on";
+  const api = new ApiClient(await loadConfig());
+  const project = await resolveProjectId(api, opts, process.cwd());
+  const rows = await api.listDomains(project.id);
+  const bare = domain.toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "");
+  const found = rows.find((d) => d.domain === bare);
+  if (!found) {
+    throw new LayeroError(
+      "domain_not_found",
+      `домен "${bare}" не привязан к проекту "${project.slug}"`,
+      "сначала привяжи сам домен: layero domains add " + bare,
+    );
+  }
+
+  try {
+    await api.setDomainWww(project.id, found.id, enabled);
+  } catch (err) {
+    if (err instanceof ApiError && (err.status === 400 || err.status === 409)) {
+      let detail = err.body;
+      try {
+        detail = JSON.parse(err.body)?.detail ?? err.body;
+      } catch {
+        /* тело не JSON — покажем как есть */
+      }
+      throw new LayeroError(
+        "domain_rejected",
+        `адрес с www не изменён: ${String(detail).slice(0, 300)}`,
+        "адрес с www бывает только у самого домена (example.com), не у поддомена",
+      );
+    }
+    throw err;
+  }
+  const wwwHost = `www.${found.domain}`;
+  const records = enabled
+    ? companionRecords(await api.getDomainInstructions(project.id, found.id))
+    : [];
+
+  if (mode.json) {
+    emit({
+      event: "domain_www",
+      domain: found.domain,
+      www: wwwHost,
+      enabled,
+      records,
+      next_action: enabled ? "ask_user_to_add_dns_then_verify" : "none",
+    });
+    return;
+  }
+  if (!enabled) {
+    console.log(chalk.green(`${wwwHost} отключён`));
+    console.log(chalk.dim("запись CNAME www у регистратора можно удалить"));
+    return;
+  }
+  console.log(chalk.green(`${wwwHost} подключён и перенаправляет на ${found.domain} (301)`));
+  if (records.length) {
+    console.log(`\n${chalk.bold("запись у регистратора:")}\n`);
+    printRecords(records);
+  }
 }
 
 export async function domainsRemoveCmd(domain: string, opts: DomainOptions): Promise<void> {
