@@ -7856,6 +7856,35 @@ export interface components {
             /** Txt Ok */
             txt_ok: boolean;
         };
+        /**
+         * DNSGateCheck
+         * @description Пункт проверки DNS: что нужно, что сейчас у регистратора и вывод.
+         */
+        DNSGateCheck: {
+            /**
+             * Actual
+             * @default []
+             */
+            actual: string[];
+            /** Code */
+            code: string;
+            /**
+             * Expected
+             * @default []
+             */
+            expected: string[];
+            /** Message */
+            message?: string | null;
+            /** Name */
+            name: string;
+            /**
+             * State
+             * @default ok
+             */
+            state: string;
+            /** Type */
+            type: string;
+        };
         /** DNSRecordInstruction */
         DNSRecordInstruction: {
             /** Name */
@@ -8363,15 +8392,17 @@ export interface components {
              * @default subdomain
              */
             kind: string;
-            /**
-             * With Www
-             * @default false
-             */
-            with_www: boolean;
+            /** With Www */
+            with_www?: boolean | null;
         };
         /** DomainInstructionsOut */
         DomainInstructionsOut: {
             checks: components["schemas"]["DNSCheckStatus"];
+            /**
+             * Companion Records
+             * @default []
+             */
+            companion_records: components["schemas"]["DNSRecordInstruction"][];
             /** Domain */
             domain: string;
             /**
@@ -8379,6 +8410,8 @@ export interface components {
              * Format: uuid
              */
             domain_id: string;
+            /** Gate */
+            gate?: components["schemas"]["DNSGateCheck"][] | null;
             /** Kind */
             kind: string;
             /** Records */
@@ -8413,6 +8446,8 @@ export interface components {
             is_suspended: boolean;
             /** Kind */
             kind: string;
+            /** Last Checked At */
+            last_checked_at?: string | null;
             /** Last Verification Error */
             last_verification_error?: string | null;
             /** Next Action */
@@ -8445,6 +8480,11 @@ export interface components {
              * @default false
              */
             www_dangling: boolean;
+            /**
+             * Www Duplicate
+             * @default false
+             */
+            www_duplicate: boolean;
         };
         /** DomainRoutingUpdate */
         DomainRoutingUpdate: {
