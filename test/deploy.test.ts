@@ -777,3 +777,24 @@ describe("R2-13: адрес нового проекта", () => {
     });
   });
 });
+
+it("retries a lost upload on the same project and starts only the winning session", async () => {
+  const { uploadArchive } = await import("../src/api.js");
+  const key = (n: number) => "cli-uploads/12345678-2222-3333-4444-111111111111/" + String(n).padStart(32, "0") + ".tgz";
+  for (const n of [1, 2]) {
+    createDeploySession.mockResolvedValueOnce({
+      session_id: "sess-" + n, project: { ...PROJECT, status: "active" }, created_project: false,
+      upload_url: "https://s3.layero.ru/layero-artifacts/" + key(n) + "?signed=test",
+      upload_headers: {}, source_archive_key: key(n), expires_in: 600,
+    });
+  }
+  loadProjectConfig.mockResolvedValue({ project_id: PROJECT.id });
+  vi.mocked(uploadArchive).mockRejectedValueOnce(new TypeError("fetch failed"));
+  await deployCmd({ name: "smoke", json: true });
+  expect(createDeploySession).toHaveBeenCalledTimes(2);
+  expect(createDeploySession.mock.calls[1][0]).toMatchObject({project_id:PROJECT.id});
+  expect(createDeploySession.mock.calls[1][0]).not.toHaveProperty("env_vars");
+  expect(vi.mocked(uploadArchive).mock.calls[1]?.[0].upload_url).toBe("https://entry-ru6.layero.dev/layero-artifacts/" + key(2) + "?signed=test");
+  expect(startDeploySession).toHaveBeenCalledTimes(1);
+  expect(startDeploySession.mock.calls[0][0]).toBe("sess-2");
+});

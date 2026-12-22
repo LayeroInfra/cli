@@ -1,3 +1,4 @@
+import { UploadRejected } from "./archiveUpload.js";
 import { LayeroError } from "./agent.js";
 import { CliConfig } from "./config.js";
 import { CLI_VERSION, userAgent } from "./version.js";
@@ -303,11 +304,12 @@ export class ApiClient {
     // длинные ручки живут дольше любого разумного числа. Задаётся там, где
     // запрос короткий и повторяемый (опрос логов сборки).
     timeoutMs?: number,
+    signal?: AbortSignal,
   ): Promise<T> {
     const url = `${this.cfg.apiUrl.replace(/\/+$/, "")}${path}`;
     const init: RequestInit = {
       method,
-      ...(timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : {}),
+      ...(signal ? { signal } : timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : {}),
       headers: this.headers(
         body !== undefined ? { "Content-Type": "application/json" } : undefined,
       ),
@@ -448,8 +450,8 @@ export class ApiClient {
     root_directory?: string | null;
     env_vars?: Record<string, string>;
     commit_message?: string;
-  }): Promise<DeploySessionOut> {
-    return this.request<DeploySessionOut>("POST", "/deploy-sessions", input);
+  }, signal?: AbortSignal): Promise<DeploySessionOut> {
+    return this.request<DeploySessionOut>("POST", "/deploy-sessions", input, undefined, signal);
   }
 
   startDeploySession(
@@ -1237,26 +1239,29 @@ export class ApiClient {
 export async function uploadArchive(
   init: UploadInit,
   filePath: string,
+  signal?: AbortSignal,
 ): Promise<void> {
   const fs = await import("node:fs");
   const stat = await fs.promises.stat(filePath);
   // Use Node fetch with a stream body. Duplex 'half' is required when the
   // body is a stream — Node refuses otherwise.
-  const stream = fs.createReadStream(filePath);
-  const resp = await fetch(init.upload_url, {
-    method: "PUT",
-    headers: {
-      ...init.headers,
-      "Content-Length": String(stat.size),
-    },
-    // @ts-expect-error duplex is a Node-specific option for streamed bodies
-    duplex: "half",
-    body: stream as unknown as BodyInit,
-  });
-  if (!resp.ok) {
-    const text = await resp.text();
-    throw new Error(
-      `S3 PUT ${resp.status}: ${text.slice(0, 500)}`,
-    );
+  const stream = fs.createReadStream(filePath, { signal });
+  try {
+    const resp = await fetch(init.upload_url, {
+      method: "PUT",
+      signal,
+      redirect: "error",
+      headers: { ...init.headers, "Content-Length": String(stat.size) },
+      // @ts-expect-error duplex is a Node-specific option for streamed bodies
+      duplex: "half",
+      body: stream as unknown as BodyInit,
+    });
+    await resp.body?.cancel();
+    if (!resp.ok) {
+      const Failure = resp.status < 500 && resp.status !== 408 ? UploadRejected : Error;
+      throw new Failure(`S3 PUT ${resp.status}`);
+    }
+  } finally {
+    stream.destroy();
   }
 }

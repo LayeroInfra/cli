@@ -1,3 +1,4 @@
+import { uploadWithFallback } from "../archiveUpload.js";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import readline from "node:readline/promises";
@@ -1245,14 +1246,22 @@ export async function deployCmd(opts: DeployOptions): Promise<void> {
     }
 
     emit({ event: "uploading" });
-    await uploadArchive(
-      {
-        upload_url: session.upload_url,
-        headers: session.upload_headers,
-        source_archive_key: session.source_archive_key,
-        expires_in: session.expires_in,
-      },
-      pack.archivePath,
+    session = await uploadWithFallback(
+      session, pack.size,
+      (signal) => api.createDeploySession({
+        project_id: project.id,
+        target: sessionPayload.target,
+        branch: sessionPayload.branch,
+        promote: sessionPayload.promote,
+        prebuilt: sessionPayload.prebuilt,
+        commit_message: sessionPayload.commit_message,
+      }, signal),
+      (attempt, signal) => uploadArchive({
+        upload_url: attempt.upload_url,
+        headers: attempt.upload_headers,
+        source_archive_key: attempt.source_archive_key,
+        expires_in: attempt.expires_in,
+      }, pack.archivePath, signal),
     );
     emit({ event: "uploaded", archive_key: session.source_archive_key });
 
