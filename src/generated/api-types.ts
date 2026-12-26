@@ -340,8 +340,34 @@ export interface paths {
         /**
          * Claim Acquisition Goals
          * @description One-time handoff of server-confirmed milestones to the user's browser.
+         *
+         *     `?ga4_dedup=1` — the panel skips its Google copy of the events listed in
+         *     `ga4_server_events`. Without it a goal comes with the Google copy still
+         *     due from the browser.
          */
         post: operations["claim_acquisition_goals_auth_me_analytics_claim_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/me/analytics/ga4": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link Ga4 Identity
+         * @description Remember this browser for server-side GA4 events; returns the account's pseudonym.
+         *
+         *     `null` means the account opted out of analytics: nothing is stored.
+         */
+        post: operations["link_ga4_identity_auth_me_analytics_ga4_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8717,6 +8743,58 @@ export interface components {
             /** Definition */
             definition: string;
         };
+        /**
+         * Ga4IdentityIn
+         * @description Браузер GA4 и метки визита. Негодная метка отбрасывается, негодный
+         *     идентификатор — ошибка 422.
+         */
+        Ga4IdentityIn: {
+            /**
+             * Ga4 Client Id
+             * @description Client ID тега Google
+             */
+            ga4_client_id: string;
+            /**
+             * Ga4 Session Id
+             * @description Сессия GA4, 1–16 цифр
+             */
+            ga4_session_id?: string | null;
+            /**
+             * Utm Campaign
+             * @description До 100 символов
+             */
+            utm_campaign?: string | null;
+            /**
+             * Utm Content
+             * @description До 100 символов
+             */
+            utm_content?: string | null;
+            /**
+             * Utm Medium
+             * @description До 100 символов
+             */
+            utm_medium?: string | null;
+            /**
+             * Utm Source
+             * @description До 100 символов
+             */
+            utm_source?: string | null;
+            /**
+             * Utm Term
+             * @description До 100 символов
+             */
+            utm_term?: string | null;
+            /**
+             * Yclid
+             * @description 1–32 цифры
+             */
+            yclid?: string | null;
+        };
+        /** Ga4IdentityOut */
+        Ga4IdentityOut: {
+            /** Ga4 User Id */
+            ga4_user_id: string | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -12333,7 +12411,9 @@ export interface operations {
     };
     claim_acquisition_goals_auth_me_analytics_claim_post: {
         parameters: {
-            query?: never;
+            query?: {
+                ga4_dedup?: boolean;
+            };
             header?: {
                 authorization?: string | null;
             };
@@ -12355,6 +12435,41 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    link_ga4_identity_auth_me_analytics_ga4_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Ga4IdentityIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ga4IdentityOut"];
                 };
             };
             /** @description Validation Error */
