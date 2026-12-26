@@ -7118,6 +7118,53 @@ export interface components {
              */
             status: string;
         };
+        /**
+         * AnalyticsClaimIn
+         * @description Метки текущего визита. Негодное значение отбрасывается, а не роняет
+         *     запрос: из-за чужой метки в адресе цели теряться не должны.
+         */
+        AnalyticsClaimIn: {
+            /**
+             * Analytics Consent
+             * @description granted или denied — ответ на баннер аналитики
+             */
+            analytics_consent?: string | null;
+            /**
+             * Metrika Client Id
+             * @description ClientID Метрики, 1–32 цифры
+             */
+            metrika_client_id?: string | null;
+            /**
+             * Utm Campaign
+             * @description До 100 символов
+             */
+            utm_campaign?: string | null;
+            /**
+             * Utm Content
+             * @description До 100 символов
+             */
+            utm_content?: string | null;
+            /**
+             * Utm Medium
+             * @description До 100 символов
+             */
+            utm_medium?: string | null;
+            /**
+             * Utm Source
+             * @description До 100 символов
+             */
+            utm_source?: string | null;
+            /**
+             * Utm Term
+             * @description До 100 символов
+             */
+            utm_term?: string | null;
+            /**
+             * Yclid
+             * @description 1–32 цифры
+             */
+            yclid?: string | null;
+        };
         /** ApiCompositionIn */
         ApiCompositionIn: {
             /**
@@ -12293,7 +12340,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AnalyticsClaimIn"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
