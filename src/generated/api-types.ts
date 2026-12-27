@@ -5210,6 +5210,28 @@ export interface paths {
         patch: operations["change_always_on_projects__project_id__always_on_patch"];
         trace?: never;
     };
+    "/projects/{project_id}/always-on/rebuild": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rebuild For Always On
+         * @description Пересобрать рабочую версию с образом — шаг перед включением always-on
+         *     (T-20261227-6). Денег не берёт и ничего не включает: заказ — отдельным
+         *     вызовом после того, как сборка станет рабочей (`needs_rebuild: false`).
+         */
+        post: operations["rebuild_for_always_on_projects__project_id__always_on_rebuild_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{project_id}/analysis": {
         parameters: {
             query?: never;
@@ -21367,6 +21389,41 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rebuild_for_always_on_projects__project_id__always_on_rebuild_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
