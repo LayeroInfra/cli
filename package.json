@@ -1,7 +1,7 @@
 {
   "name": "layero",
-  "version": "0.11.46",
-  "description": "Layero CLI — deploy sites and apps (backends, bots, workers, your own Dockerfile) from a directory or a repo to hosting with build servers in Russia. JSON events and exit codes for AI agents and CI.",
+  "version": "0.11.47",
+  "description": "Layero CLI — deploy and manage websites, APIs, bots and containerized applications from Git or a local directory. Structured JSON output for AI agents and CI/CD.",
   "license": "MIT",
   "type": "module",
   "homepage": "https://docs.layero.ru/cli/",
@@ -32,7 +32,15 @@
     "mcp",
     "vercel-alternative",
     "netlify-alternative",
-    "russia"
+    "cloud",
+    "paas",
+    "serverless",
+    "containers",
+    "docker",
+    "fullstack",
+    "backend",
+    "postgresql",
+    "ci-cd"
   ],
   "engines": {
     "node": ">=20"

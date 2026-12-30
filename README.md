@@ -1,8 +1,9 @@
 # layero
 
-CLI for [Layero](https://layero.ru) — hosting with build servers in Russia.
-Deploy a directory or connect a repository with one command; every command
-speaks JSON for AI agents and CI.
+The official CLI for [Layero](https://layero.ru), a cloud application platform.
+Deploy websites, APIs, bots and full-stack applications from a local directory
+or a Git repository. Inspect deployment logs, manage domains and connect
+PostgreSQL. Use structured JSON output in CI/CD pipelines and AI coding agents.
 
 Source: [github.com/LayeroInfra/cli](https://github.com/LayeroInfra/cli)
 (the CLI's home; mirrored to [gitverse.ru/layero/cli](https://gitverse.ru/layero/cli)).
